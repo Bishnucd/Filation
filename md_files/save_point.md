@@ -37,3 +37,4 @@
 - **src/hooks/useCarousel.js**: Added velocity-sensitive wheel/drag/swipe step calculation (`1`–`3` slides based on distance & speed) and a 3-second auto-advance interval that resets on manual navigation and pauses when `isPaused` is true.
 - **src/data/categories.js**: Aligned all 10 categories to the visual character's age progression from childhood (`01 Images`) to old age (`10 PDFs`).
 - **src/App.jsx & src/components/CelestialLayer.jsx**: Connected `isSearchOpen` state so auto-shift pauses while the search bar is open.
+- **src/components/CategoryCard.jsx & src/App.jsx**: Added 3-slot icon-rail transitions where previous/next categories render as small clickable `CategoryLogo` icons on the left and right of the active center card, smoothly popping in/out with GSAP on wheel, drag, swipe, keyboard, and 3s auto-shift.

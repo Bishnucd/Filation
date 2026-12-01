@@ -18,3 +18,7 @@
   - Reordered `src/data/categories.js` to match the child-to-old-age progression across the 10 scenes (`Images` -> `E-books` -> `Presentations` -> `Text Files` -> `Web Documents` -> `Data Files` -> `Spreadsheets` -> `Fonts` -> `Documents` -> `PDFs`).
   - Lifted `isSearchOpen` state to `src/App.jsx` and wired to `src/components/CelestialLayer.jsx`.
   - Verified `npm run lint` (0 errors, 0 warnings) and `npm run build` (exit 0).
+- 2026-12-01 (3-Slot Icon Rail):
+  - Updated `src/components/CategoryCard.jsx` and `src/App.jsx` so the left and right neighbouring categories appear as small clickable `CategoryLogo` icons flanking the active center card.
+  - When moving forward (up-scroll/up-drag/next/3s auto), the right small icon pops into the center card while the center card shrinks to the left icon slot (and vice versa on backward/down).
+  - Verified `npm run lint` (0 errors, 0 warnings) and `npm run build` (exit 0).

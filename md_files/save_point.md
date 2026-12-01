@@ -42,3 +42,5 @@
 - **src/data/environmentStages.js & src/components/CelestialLayer.jsx**: Refined sun into a bright golden-white core with warm orange outer fade, sharpened moon edges, and generalized wrap-around exit-right/enter-left detection.
 - **src/App.jsx & src/components/CategoryCard.jsx**: Made all 10 categories simultaneously visible in a continuous horizontal loop inside translucent glass boxes, with seamless back-side wrapping.
 - **src/hooks/useCarousel.js**: Replaced step-jumping & lockouts with free continuous wheel/drag/touch stepping (`±1` per threshold).
+- **src/main.jsx**: Enabled `gsap.ticker.lagSmoothing(0)` and `gsap.defaults({ force3D: true })` for native refresh-rate (VSync) GPU compositing.
+- **src/components/BackgroundScenes.jsx**: Removed heavy 4K `blur()` filter animation, added `img.decode()` preloading, and switched to monotonic `zCounterRef` layering so rapid/continuous scrolling never snaps or drops frames.

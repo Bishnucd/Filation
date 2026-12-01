@@ -6,11 +6,15 @@ export default function BackgroundScenes({ activeIndex }) {
   const containerRef = useRef(null);
   const ctxRef = useRef(null);
   const prevIndexRef = useRef(activeIndex);
+  const zCounterRef = useRef(1);
 
   useEffect(() => {
     const preloaded = categories.map((category) => {
       const img = new Image();
       img.src = category.background;
+      if (typeof img.decode === 'function') {
+        img.decode().catch(() => {});
+      }
       return img;
     });
 
@@ -22,7 +26,7 @@ export default function BackgroundScenes({ activeIndex }) {
             opacity: i === 0 ? 1 : 0,
             zIndex: i === 0 ? 1 : 0,
             scale: 1,
-            filter: 'blur(0px)',
+            force3D: true,
           });
         });
       }
@@ -45,47 +49,47 @@ export default function BackgroundScenes({ activeIndex }) {
 
     const nextScene = scenes[activeIndex];
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const duration = reduced ? 0.2 : 1.0;
+    const duration = reduced ? 0.15 : 0.75;
+    const topZ = ++zCounterRef.current;
 
-    ctxRef.current.add(() => {
-      scenes.forEach((scene, i) => {
-        if (i !== prevIndex && i !== activeIndex) {
-          gsap.set(scene, { zIndex: 0, opacity: 0, scale: 1, filter: 'blur(0px)' });
-        }
-      });
+    // Never snap outgoing layers mid-flight; layer incoming cleanly on top using GPU-only properties
+    gsap.killTweensOf(nextScene);
+    gsap.set(nextScene, {
+      zIndex: topZ,
+      opacity: 0,
+      scale: reduced ? 1 : 1.035,
+      force3D: true,
+    });
 
-      gsap.set(scenes[prevIndex], { zIndex: 1, opacity: 1, scale: 1, filter: 'blur(0px)' });
-      gsap.set(nextScene, { zIndex: 2, opacity: 0, scale: 1.06, filter: 'blur(8px)' });
-
-      gsap.to(nextScene, {
-        opacity: 1,
-        scale: 1,
-        filter: 'blur(0px)',
-        duration,
-        ease: 'power2.out',
-        overwrite: 'auto',
-        onComplete: () => {
+    gsap.to(nextScene, {
+      opacity: 1,
+      scale: 1,
+      duration,
+      ease: 'power2.out',
+      force3D: true,
+      overwrite: 'auto',
+      onComplete: () => {
+        // Only hide scenes strictly underneath if this scene is still the top layer
+        if (zCounterRef.current === topZ) {
           scenes.forEach((scene, i) => {
-            gsap.set(scene, {
-              zIndex: i === activeIndex ? 1 : 0,
-              opacity: i === activeIndex ? 1 : 0,
-              scale: 1,
-              filter: 'blur(0px)',
-            });
+            if (i !== activeIndex) {
+              gsap.set(scene, { opacity: 0, zIndex: 0, scale: 1 });
+            }
           });
-        },
-      });
+        }
+      },
     });
   }, [activeIndex]);
 
   return (
-    <div ref={containerRef} className="fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
+    <div ref={containerRef} className="fixed inset-0 z-0 overflow-hidden bg-black" aria-hidden="true">
       {categories.map((category) => (
         <img
           key={category.id}
           src={category.background}
           alt={category.title}
-          className="bg-scene absolute inset-0 h-full w-full object-cover object-center will-change-transform"
+          decoding="async"
+          className="bg-scene absolute inset-0 h-full w-full object-cover object-center will-change-[transform,opacity]"
           draggable={false}
         />
       ))}

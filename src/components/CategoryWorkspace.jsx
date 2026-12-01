@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
-import { ArrowLeft, Upload, X } from 'lucide-react';
+import { ArrowLeft, Info, Upload, X } from 'lucide-react';
 import CategoryLogo from './CategoryLogo';
+import ImageToolEditor from './ImageToolEditor';
 
 export default function CategoryWorkspace({ category, onClose }) {
   const backdropRef = useRef(null);
@@ -15,25 +16,19 @@ export default function CategoryWorkspace({ category, onClose }) {
 
   useEffect(() => {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const dur = reduced ? 0.12 : 0.45;
+    const dur = reduced ? 0.12 : 0.42;
 
     const ctx = gsap.context(() => {
-      gsap.fromTo(
-        backdropRef.current,
-        { opacity: 0 },
-        { opacity: 1, duration: dur, ease: 'power2.out' }
-      );
+      gsap.fromTo(backdropRef.current, { opacity: 0 }, { opacity: 1, duration: dur, ease: 'power2.out' });
       gsap.fromTo(
         panelRef.current,
-        { scale: 0.32, opacity: 0, borderRadius: '2.5rem' },
+        { scale: 0.35, opacity: 0, borderRadius: '2.5rem' },
         { scale: 1, opacity: 1, borderRadius: '1.75rem', duration: dur, ease: 'power3.out' }
       );
     });
 
     const handleEscape = (e) => {
-      if (e.key === 'Escape') {
-        handleClose();
-      }
+      if (e.key === 'Escape') handleClose();
     };
     window.addEventListener('keydown', handleEscape);
 
@@ -49,8 +44,8 @@ export default function CategoryWorkspace({ category, onClose }) {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     gsap.fromTo(
       toolViewRef.current,
-      { scale: 0.9, opacity: 0 },
-      { scale: 1, opacity: 1, duration: reduced ? 0.1 : 0.35, ease: 'power3.out' }
+      { scale: 0.92, opacity: 0 },
+      { scale: 1, opacity: 1, duration: reduced ? 0.1 : 0.3, ease: 'power3.out' }
     );
   }, [selectedTool]);
 
@@ -78,11 +73,11 @@ export default function CategoryWorkspace({ category, onClose }) {
     isClosingRef.current = true;
 
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const dur = reduced ? 0.1 : 0.35;
+    const dur = reduced ? 0.1 : 0.32;
 
     gsap.to(backdropRef.current, { opacity: 0, duration: dur, ease: 'power2.in' });
     gsap.to(panelRef.current, {
-      scale: 0.32,
+      scale: 0.35,
       opacity: 0,
       borderRadius: '2.5rem',
       duration: dur,
@@ -103,129 +98,134 @@ export default function CategoryWorkspace({ category, onClose }) {
   };
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center p-3 sm:p-5 md:p-8">
-      {/* Blurred backdrop keeping the grouped background & sun/moon visible underneath */}
+    <div className="fixed inset-0 z-40 flex items-center justify-center p-6 sm:p-10 md:p-14">
+      {/* Lightly blurred backdrop so the grouped background & sun/moon remain recognizable */}
       <div
         ref={backdropRef}
         onClick={handleClose}
-        className="absolute inset-0 bg-black/50 backdrop-blur-2xl"
+        className="absolute inset-0 bg-black/15 backdrop-blur-[5px]"
       />
 
       {/* Zoomed-in Category Box */}
       <section
         ref={panelRef}
         aria-label={`${category.title} workspace`}
-        className="relative z-10 flex h-full w-full flex-col overflow-hidden border border-white/20 bg-black/45 text-white shadow-2xl backdrop-blur-xl will-change-transform"
+        className="relative z-10 flex h-full w-full flex-col border border-white/20 bg-black/30 text-white shadow-2xl backdrop-blur-md will-change-transform"
         style={{
-          boxShadow: `0 30px 90px -15px rgba(0,0,0,0.7), inset 0 1px 1px rgba(255,255,255,0.14)`,
+          boxShadow: '0 28px 80px -15px rgba(0,0,0,0.55), inset 0 1px 1px rgba(255,255,255,0.14)',
         }}
       >
-        {/* Top Bar */}
-        <div className="flex items-center justify-between border-b border-white/10 px-5 py-4 md:px-8 md:py-5">
-          <div className="flex items-center gap-3 md:gap-4">
-            {selectedTool && (
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedTool(null);
-                  setUploadedFile(null);
-                }}
-                aria-label="Back to tools"
-                className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-white/5 text-white/80 transition-colors hover:bg-white/15 hover:text-white"
-              >
-                <ArrowLeft className="h-5 w-5" />
-              </button>
-            )}
-            <div className="scale-75 origin-left">
-              <CategoryLogo color={category.color} />
-            </div>
-            <div>
-              <h2 className="text-xl font-bold tracking-tight md:text-2xl">
-                {selectedTool ? selectedTool.name : category.title}
-              </h2>
-              <p className="text-xs text-white/65 md:text-sm">
-                {selectedTool ? selectedTool.description : category.description}
-              </p>
-            </div>
-          </div>
+        {/* Bare X Close Button at the very top-right edge */}
+        <button
+          type="button"
+          onClick={handleClose}
+          aria-label="Close category workspace"
+          className="absolute right-4 top-4 z-30 p-1 text-white/75 transition-colors hover:text-white focus:outline-none"
+        >
+          <X className="h-6 w-6" />
+        </button>
 
-          <button
-            type="button"
-            onClick={handleClose}
-            aria-label="Close category workspace"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/10 text-white/80 transition-all hover:scale-105 hover:bg-white/20 hover:text-white"
-          >
-            <X className="h-5 w-5" />
-          </button>
+        {/* Top Bar */}
+        <div className="flex items-center gap-3 border-b border-white/10 px-6 py-4 pr-14 md:px-8">
+          {selectedTool && (
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedTool(null);
+                setUploadedFile(null);
+              }}
+              aria-label="Back to tools"
+              className="p-1 text-white/75 transition-colors hover:text-white"
+            >
+              <ArrowLeft className="h-5 w-5" />
+            </button>
+          )}
+          <div className="scale-75 origin-left">
+            <CategoryLogo color={category.color} />
+          </div>
+          <h2 className="text-xl font-bold tracking-tight md:text-2xl">
+            {selectedTool ? selectedTool.shortName : category.title}
+          </h2>
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto p-5 md:p-8">
+        <div className="flex-1 overflow-visible p-6 md:p-8">
           {!selectedTool ? (
-            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+            <div className="grid h-full grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
               {category.tools.map((tool) => (
-                <button
+                <div
                   key={tool.id}
-                  type="button"
                   onClick={() => setSelectedTool(tool)}
-                  className="group flex flex-col items-start justify-between rounded-2xl border border-white/15 bg-white/5 p-5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-white/30 hover:bg-white/10"
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') setSelectedTool(tool);
+                  }}
+                  className="group relative flex cursor-pointer items-center justify-center rounded-2xl border border-white/15 bg-white/5 p-4 text-center transition-all duration-200 hover:-translate-y-0.5 hover:border-white/35 hover:bg-white/15"
                 >
-                  <div>
-                    <span
-                      className="mb-3 inline-block h-2.5 w-2.5 rounded-full"
-                      style={{ backgroundColor: category.color }}
-                    />
-                    <h3 className="mb-1.5 text-base font-semibold text-white group-hover:text-white">
-                      {tool.name}
-                    </h3>
-                    <p className="text-xs leading-relaxed text-white/65">
-                      {tool.description}
-                    </p>
+                  {/* Top-Right Hover Info Icon */}
+                  <div
+                    className="group/info absolute right-2.5 top-2.5 z-20"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <button
+                      type="button"
+                      aria-label={`About ${tool.name}`}
+                      className="p-0.5 text-white/45 transition-colors hover:text-white focus:outline-none"
+                    >
+                      <Info className="h-4 w-4" />
+                    </button>
+                    <div className="pointer-events-none absolute right-0 top-full z-50 mt-1.5 w-52 rounded-xl border border-white/20 bg-neutral-900/95 p-3 text-left text-xs leading-relaxed text-white/90 opacity-0 shadow-2xl backdrop-blur-md transition-opacity duration-150 group-hover/info:opacity-100 group-focus-within/info:opacity-100">
+                      <p className="mb-1 font-semibold text-white">{tool.name}</p>
+                      <p className="text-white/75">{tool.description}</p>
+                    </div>
                   </div>
-                  <span className="mt-4 text-xs font-medium text-white/50 transition-colors group-hover:text-white/90">
-                    Open tool →
-                  </span>
-                </button>
+
+                  {/* Heading Only */}
+                  <h3 className="text-base font-semibold tracking-tight text-white md:text-lg">
+                    {tool.shortName}
+                  </h3>
+                </div>
               ))}
             </div>
           ) : (
-            <div ref={toolViewRef} className="mx-auto flex h-full max-w-3xl flex-col items-center justify-center">
-              <div
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={handleDrop}
-                onClick={() => fileInputRef.current?.click()}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') fileInputRef.current?.click();
-                }}
-                className="flex w-full cursor-pointer flex-col items-center justify-center rounded-3xl border-2 border-dashed border-white/25 bg-white/5 p-10 text-center transition-colors hover:border-white/45 hover:bg-white/10"
-              >
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  onChange={handleFileChange}
-                  className="hidden"
+            <div ref={toolViewRef} className="mx-auto flex h-full max-w-3xl flex-col">
+              {!uploadedFile ? (
+                <div
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={handleDrop}
+                  onClick={() => fileInputRef.current?.click()}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') fileInputRef.current?.click();
+                  }}
+                  className="m-auto flex w-full max-w-xl cursor-pointer flex-col items-center justify-center rounded-3xl border-2 border-dashed border-white/25 bg-white/5 p-12 text-center transition-colors hover:border-white/45 hover:bg-white/10"
+                >
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept={category.id === 'images' ? 'image/*' : undefined}
+                    onChange={handleFileChange}
+                    className="hidden"
+                  />
+                  <Upload className="mb-4 h-10 w-10 text-white/75" />
+                  <p className="text-base font-semibold text-white">
+                    Upload, drop, or paste (Ctrl+V)
+                  </p>
+                </div>
+              ) : category.id === 'images' ? (
+                <ImageToolEditor
+                  tool={selectedTool}
+                  file={uploadedFile}
+                  onResetFile={() => setUploadedFile(null)}
                 />
-                <Upload className="mb-4 h-10 w-10 text-white/70" />
-                {uploadedFile ? (
-                  <>
-                    <p className="text-lg font-semibold text-white">{uploadedFile.name}</p>
-                    <p className="mt-1 text-sm text-white/65">
-                      {(uploadedFile.size / 1024).toFixed(1)} KB — ready for {selectedTool.name}
-                    </p>
-                  </>
-                ) : (
-                  <>
-                    <p className="text-lg font-semibold text-white">
-                      Upload, drop, or paste (Ctrl+V) a file
-                    </p>
-                    <p className="mt-1 text-sm text-white/60">
-                      {selectedTool.name} controls will be wired here next.
-                    </p>
-                  </>
-                )}
-              </div>
+              ) : (
+                <div className="m-auto text-center text-sm text-white/75">
+                  <p className="font-semibold text-white">{uploadedFile.name}</p>
+                  <p className="mt-1">{(uploadedFile.size / 1024).toFixed(1)} KB</p>
+                </div>
+              )}
             </div>
           )}
         </div>

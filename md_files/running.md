@@ -43,3 +43,7 @@
   - Created `src/components/CategoryWorkspace.jsx`: clicking the active center category zooms its translucent box open over the blurred grouped background & sun/moon, displays all 10 tool options, includes an `X` button (and `Escape`) to zoom back down to the homepage, and zooms into a file Upload/Drop/Paste (`Ctrl+V`) view when a tool is selected.
   - Updated `src/hooks/useCarousel.js` and `src/App.jsx` to pause auto-shift and disable carousel input while the workspace is open.
   - Verified `npm run lint` (0 errors, 0 warnings) and `npm run build` (exit 0).
+- 2026-12-01 (Phase 2 — Workspace Polish & Live Image Tools):
+  - Refined `src/components/CategoryWorkspace.jsx`: increased outer spacing (`p-6 sm:p-10 md:p-14`), reduced background blur (`backdrop-blur-[5px] bg-black/15`) so the grouped background remains recognizable, moved bare `X` close button (no circle) to the top-right edge, removed blue dots and body text from tool cards, and added top-right hover `Info` (`i`) tooltips layered at `z-50`.
+  - Created `src/utils/imageProcessor.js` and `src/components/ImageToolEditor.jsx`: after uploading/dropping/pasting an image, displays top Download button, centered Before → After live preview, and simplified bottom controls (Convert, Resize, Compress with target KB + Lossy/Lossless, Crop, Rotate & Flip, Watermark, Filters, Strip EXIF) with hover `i` info badges.
+  - Verified `npm run lint` (0 errors, 0 warnings) and `npm run build` (exit 0).

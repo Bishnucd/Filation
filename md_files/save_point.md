@@ -48,3 +48,6 @@
 - **src/data/categories.js**: Added `tools` array (10 tools per category, 100 total).
 - **src/components/CategoryWorkspace.jsx**: Created GSAP zoom-in/zoom-out category workspace overlay with blurred background preservation, `X` close button, 10-tool grid, and tool-level Upload/Drop/Paste view.
 - **src/hooks/useCarousel.js & src/App.jsx**: Added `isDisabled` support and wired clicking the active center card to open `CategoryWorkspace`.
+- **src/data/categories.js**: Added `shortName` to all 100 tools for clean heading-only tool cards.
+- **src/utils/imageProcessor.js & src/components/ImageToolEditor.jsx**: Implemented live client-side HTML5 Canvas image processing (Convert, Resize, Compress with target KB + Lossy/Lossless, Crop, Rotate & Flip, Watermark, Filters) with top Download button, Before → After center preview, and minimal bottom controls + hover `i` tooltips.
+- **src/components/CategoryWorkspace.jsx**: Adjusted outer inset & subtle blur, removed circle around `X`, removed dots/body text from tool cards, and added `z-50` hover `i` tooltips.

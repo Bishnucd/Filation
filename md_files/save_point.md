@@ -34,3 +34,6 @@
 - **src/components/BackgroundScenes.jsx**: Restored background image preloading on mount, removed conflicting React inline `opacity` styles, and used `prevIndexRef` for layered GSAP scale+blur reveal.
 - **src/App.jsx**: Fixed outgoing card detection using `prevIndexRef` and mount-level `gsap.set` initialization.
 - **.gitignore**: Created to exclude `node_modules/`, `dist/`, `.env*`, and logs for local Git versioning.
+- **src/hooks/useCarousel.js**: Added velocity-sensitive wheel/drag/swipe step calculation (`1`–`3` slides based on distance & speed) and a 3-second auto-advance interval that resets on manual navigation and pauses when `isPaused` is true.
+- **src/data/categories.js**: Aligned all 10 categories to the visual character's age progression from childhood (`01 Images`) to old age (`10 PDFs`).
+- **src/App.jsx & src/components/CelestialLayer.jsx**: Connected `isSearchOpen` state so auto-shift pauses while the search bar is open.

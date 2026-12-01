@@ -1,4 +1,4 @@
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, useState } from 'react';
 import gsap from 'gsap';
 import { categories } from './data/categories';
 import { useCarousel } from './hooks/useCarousel';
@@ -7,7 +7,11 @@ import CelestialLayer from './components/CelestialLayer';
 import CategoryCard from './components/CategoryCard';
 
 export default function App() {
-  const { activeIndex, lastMove } = useCarousel(categories.length);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const { activeIndex, lastMove } = useCarousel(categories.length, {
+    autoPlayMs: 3000,
+    isPaused: isSearchOpen,
+  });
   const carouselRef = useRef(null);
   const ctxRef = useRef(null);
   const prevIndexRef = useRef(activeIndex);
@@ -41,7 +45,7 @@ export default function App() {
     const outgoing = cards[prevIndex];
     const incoming = cards[activeIndex];
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const duration = reduced ? 0.15 : 0.5;
+    const duration = reduced ? 0.15 : 0.45;
     const distance = reduced ? 20 : 110;
 
     ctxRef.current.add(() => {
@@ -83,7 +87,11 @@ export default function App() {
   return (
     <div className="relative h-screen w-full overflow-hidden bg-black">
       <BackgroundScenes activeIndex={activeIndex} />
-      <CelestialLayer activeIndex={activeIndex} />
+      <CelestialLayer
+        activeIndex={activeIndex}
+        isSearchOpen={isSearchOpen}
+        setIsSearchOpen={setIsSearchOpen}
+      />
 
       <main
         ref={carouselRef}

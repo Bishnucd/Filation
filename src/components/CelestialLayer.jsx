@@ -3,13 +3,12 @@ import gsap from 'gsap';
 import { Search, X } from 'lucide-react';
 import { environmentStages } from '../data/environmentStages';
 
-export default function CelestialLayer({ activeIndex }) {
+export default function CelestialLayer({ activeIndex, isSearchOpen, setIsSearchOpen }) {
   const containerRef = useRef(null);
   const orbRef = useRef(null);
   const ctxRef = useRef(null);
   const prevIndexRef = useRef(activeIndex);
   const inputRef = useRef(null);
-  const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchValue, setSearchValue] = useState('');
 
   useEffect(() => {

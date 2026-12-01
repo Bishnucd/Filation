@@ -13,3 +13,8 @@
   - Fixed `src/App.jsx`: used `prevIndexRef` and mount-level `gsap.set` for single-card directional transitions (wheel, 4-way touch, and mouse drag).
   - Verified `npm run lint` (0 errors, 0 warnings) and `npm run build` (exit 0).
   - Initialized local Git repository with `.gitignore` and committed verified homepage baseline.
+- 2026-12-01 (Velocity, 3s Auto-Shift & Age Progression):
+  - Updated `src/hooks/useCarousel.js` with velocity-sensitive wheel accumulation and swipe/drag distance+speed scaling (1–3 steps), plus a 3-second automatic progression timer that resets on interaction and pauses while search is open.
+  - Reordered `src/data/categories.js` to match the child-to-old-age progression across the 10 scenes (`Images` -> `E-books` -> `Presentations` -> `Text Files` -> `Web Documents` -> `Data Files` -> `Spreadsheets` -> `Fonts` -> `Documents` -> `PDFs`).
+  - Lifted `isSearchOpen` state to `src/App.jsx` and wired to `src/components/CelestialLayer.jsx`.
+  - Verified `npm run lint` (0 errors, 0 warnings) and `npm run build` (exit 0).

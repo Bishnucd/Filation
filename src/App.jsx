@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useState } from 'react';
+import React, { useRef, useEffect, useState, useCallback } from 'react';
 import gsap from 'gsap';
 import { categories } from './data/categories';
 import { useCarousel } from './hooks/useCarousel';
@@ -35,6 +35,11 @@ const getSlotTransform = (offset, spacing) => {
 export default function App() {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState(null);
+  // Browser-session Safe Space: persists across back/close within open tab, auto-clears when tab/browser closes
+  const [safeSpaceByCat, setSafeSpaceByCat] = useState({});
+  const safeSpaceRef = useRef({});
+  safeSpaceRef.current = safeSpaceByCat;
+
   const count = categories.length;
   const { activeIndex, navigate } = useCarousel(count, {
     autoPlayMs: 3000,
@@ -44,6 +49,39 @@ export default function App() {
   const carouselRef = useRef(null);
   const ctxRef = useRef(null);
   const prevIndexRef = useRef(activeIndex);
+
+  const addFileToSafeSpace = useCallback((categoryId, file) => {
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const previewUrl = file.type.startsWith('image/') ? URL.createObjectURL(file) : null;
+    setSafeSpaceByCat((prev) => ({
+      ...prev,
+      [categoryId]: [...(prev[categoryId] || []), { id, file, previewUrl }],
+    }));
+    return id;
+  }, []);
+
+  const removeFileFromSafeSpace = useCallback((categoryId, fileId) => {
+    setSafeSpaceByCat((prev) => {
+      const list = prev[categoryId] || [];
+      const target = list.find((item) => item.id === fileId);
+      if (target?.previewUrl) URL.revokeObjectURL(target.previewUrl);
+      return {
+        ...prev,
+        [categoryId]: list.filter((item) => item.id !== fileId),
+      };
+    });
+  }, []);
+
+  // Revoke all Safe Space object URLs when the website/tab unmounts
+  useEffect(() => {
+    return () => {
+      Object.values(safeSpaceRef.current).forEach((list) => {
+        list.forEach((item) => {
+          if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
+        });
+      });
+    };
+  }, []);
 
   useEffect(() => {
     const slots = carouselRef.current?.querySelectorAll('.category-slot');
@@ -140,6 +178,9 @@ export default function App() {
       {selectedCategory && (
         <CategoryWorkspace
           category={selectedCategory}
+          safeFiles={safeSpaceByCat[selectedCategory.id] || []}
+          onAddFile={(file) => addFileToSafeSpace(selectedCategory.id, file)}
+          onRemoveFile={(fileId) => removeFileFromSafeSpace(selectedCategory.id, fileId)}
           onClose={() => setSelectedCategory(null)}
         />
       )}

@@ -51,3 +51,4 @@
 - **src/data/categories.js**: Added `shortName` to all 100 tools for clean heading-only tool cards.
 - **src/utils/imageProcessor.js & src/components/ImageToolEditor.jsx**: Implemented live client-side HTML5 Canvas image processing (Convert, Resize, Compress with target KB + Lossy/Lossless, Crop, Rotate & Flip, Watermark, Filters) with top Download button, Before → After center preview, and minimal bottom controls + hover `i` tooltips.
 - **src/components/CategoryWorkspace.jsx**: Adjusted outer inset & subtle blur, removed circle around `X`, removed dots/body text from tool cards, and added `z-50` hover `i` tooltips.
+- **src/App.jsx & src/components/CategoryWorkspace.jsx**: Implemented browser-session Safe Space (`safeSpaceByCat`) with Upload/Drop/Paste/URL input, selectable thumbnail strip, `+` Add More button, delete per item, and automatic cleanup on tab close; expanded workspace inset to `p-2.5 sm:p-4 md:p-5`.

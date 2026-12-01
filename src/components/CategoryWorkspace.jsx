@@ -1,29 +1,41 @@
 import React, { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
-import { ArrowLeft, Info, Upload, X } from 'lucide-react';
+import { ArrowLeft, Info, Link2, Plus, Trash2, Upload, X } from 'lucide-react';
 import CategoryLogo from './CategoryLogo';
 import ImageToolEditor from './ImageToolEditor';
 
-export default function CategoryWorkspace({ category, onClose }) {
+export default function CategoryWorkspace({
+  category,
+  safeFiles,
+  onAddFile,
+  onRemoveFile,
+  onClose,
+}) {
   const backdropRef = useRef(null);
   const panelRef = useRef(null);
-  const toolViewRef = useRef(null);
   const fileInputRef = useRef(null);
   const isClosingRef = useRef(false);
 
+  const [selectedFileId, setSelectedFileId] = useState(
+    () => safeFiles[0]?.id ?? null
+  );
   const [selectedTool, setSelectedTool] = useState(null);
-  const [uploadedFile, setUploadedFile] = useState(null);
+  const [showAddInput, setShowAddInput] = useState(safeFiles.length === 0);
+  const [urlInput, setUrlInput] = useState('');
+  const [urlError, setUrlError] = useState('');
+
+  const activeFileItem = safeFiles.find((item) => item.id === selectedFileId) || null;
 
   useEffect(() => {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const dur = reduced ? 0.12 : 0.42;
+    const dur = reduced ? 0.12 : 0.4;
 
     const ctx = gsap.context(() => {
       gsap.fromTo(backdropRef.current, { opacity: 0 }, { opacity: 1, duration: dur, ease: 'power2.out' });
       gsap.fromTo(
         panelRef.current,
-        { scale: 0.35, opacity: 0, borderRadius: '2.5rem' },
-        { scale: 1, opacity: 1, borderRadius: '1.75rem', duration: dur, ease: 'power3.out' }
+        { scale: 0.4, opacity: 0, borderRadius: '2.5rem' },
+        { scale: 1, opacity: 1, borderRadius: '1.5rem', duration: dur, ease: 'power3.out' }
       );
     });
 
@@ -40,25 +52,17 @@ export default function CategoryWorkspace({ category, onClose }) {
   }, []);
 
   useEffect(() => {
-    if (!selectedTool || !toolViewRef.current) return;
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    gsap.fromTo(
-      toolViewRef.current,
-      { scale: 0.92, opacity: 0 },
-      { scale: 1, opacity: 1, duration: reduced ? 0.1 : 0.3, ease: 'power3.out' }
-    );
-  }, [selectedTool]);
-
-  useEffect(() => {
-    if (!selectedTool) return;
     const handlePaste = (e) => {
+      if (document.activeElement?.tagName === 'INPUT') return;
       const items = e.clipboardData?.items;
       if (!items) return;
       for (const item of items) {
         if (item.kind === 'file') {
           const file = item.getAsFile();
           if (file) {
-            setUploadedFile(file);
+            const addedId = onAddFile(file);
+            setSelectedFileId(addedId);
+            setShowAddInput(false);
             break;
           }
         }
@@ -66,18 +70,18 @@ export default function CategoryWorkspace({ category, onClose }) {
     };
     window.addEventListener('paste', handlePaste);
     return () => window.removeEventListener('paste', handlePaste);
-  }, [selectedTool]);
+  }, [onAddFile]);
 
   const handleClose = () => {
     if (isClosingRef.current) return;
     isClosingRef.current = true;
 
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const dur = reduced ? 0.1 : 0.32;
+    const dur = reduced ? 0.1 : 0.3;
 
     gsap.to(backdropRef.current, { opacity: 0, duration: dur, ease: 'power2.in' });
     gsap.to(panelRef.current, {
-      scale: 0.35,
+      scale: 0.4,
       opacity: 0,
       borderRadius: '2.5rem',
       duration: dur,
@@ -86,20 +90,46 @@ export default function CategoryWorkspace({ category, onClose }) {
     });
   };
 
-  const handleFileChange = (e) => {
-    const file = e.target.files?.[0];
-    if (file) setUploadedFile(file);
+  const handleFilesSelected = (fileList) => {
+    if (!fileList?.length) return;
+    let lastId = null;
+    Array.from(fileList).forEach((file) => {
+      lastId = onAddFile(file);
+    });
+    if (lastId) {
+      setSelectedFileId(lastId);
+      setShowAddInput(false);
+    }
   };
 
   const handleDrop = (e) => {
     e.preventDefault();
-    const file = e.dataTransfer.files?.[0];
-    if (file) setUploadedFile(file);
+    handleFilesSelected(e.dataTransfer.files);
+  };
+
+  const handleUrlImport = async (e) => {
+    e.preventDefault();
+    setUrlError('');
+    const trimmed = urlInput.trim();
+    if (!trimmed) return;
+    try {
+      const res = await fetch(trimmed);
+      if (!res.ok) throw new Error('Fetch failed');
+      const blob = await res.blob();
+      const name = trimmed.split('/').pop()?.split('?')[0] || 'imported-image.png';
+      const file = new File([blob], name, { type: blob.type || 'image/png' });
+      const addedId = onAddFile(file);
+      setSelectedFileId(addedId);
+      setUrlInput('');
+      setShowAddInput(false);
+    } catch {
+      setUrlError('Unable to fetch URL (CORS or invalid link).');
+    }
   };
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center p-6 sm:p-10 md:p-14">
-      {/* Lightly blurred backdrop so the grouped background & sun/moon remain recognizable */}
+    <div className="fixed inset-0 z-40 flex items-center justify-center p-2.5 sm:p-4 md:p-5">
+      {/* Lightly blurred backdrop leaving a slim border of the grouped background */}
       <div
         ref={backdropRef}
         onClick={handleClose}
@@ -126,14 +156,11 @@ export default function CategoryWorkspace({ category, onClose }) {
         </button>
 
         {/* Top Bar */}
-        <div className="flex items-center gap-3 border-b border-white/10 px-6 py-4 pr-14 md:px-8">
+        <div className="flex items-center gap-3 border-b border-white/10 px-5 py-3.5 pr-14 md:px-7">
           {selectedTool && (
             <button
               type="button"
-              onClick={() => {
-                setSelectedTool(null);
-                setUploadedFile(null);
-              }}
+              onClick={() => setSelectedTool(null)}
               aria-label="Back to tools"
               className="p-1 text-white/75 transition-colors hover:text-white"
             >
@@ -148,9 +175,123 @@ export default function CategoryWorkspace({ category, onClose }) {
           </h2>
         </div>
 
+        {/* Safe Space Strip (shown whenever files exist and not inside an active editor) */}
+        {safeFiles.length > 0 && !selectedTool && (
+          <div className="flex items-center gap-3 overflow-x-auto border-b border-white/10 bg-black/20 px-5 py-3 md:px-7">
+            <span className="shrink-0 text-xs font-semibold uppercase tracking-wider text-white/50">
+              Safe Space
+            </span>
+            {safeFiles.map((item) => {
+              const isSelected = item.id === selectedFileId && !showAddInput;
+              return (
+                <div key={item.id} className="group/safe relative shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedFileId(item.id);
+                      setShowAddInput(false);
+                    }}
+                    className={`flex h-12 w-12 items-center justify-center overflow-hidden rounded-xl border transition-all ${
+                      isSelected
+                        ? 'scale-105 border-white ring-2 ring-white/40'
+                        : 'border-white/20 opacity-75 hover:opacity-100'
+                    }`}
+                    title={item.file.name}
+                  >
+                    {item.previewUrl ? (
+                      <img src={item.previewUrl} alt={item.file.name} className="h-full w-full object-cover" />
+                    ) : (
+                      <span className="truncate px-1 text-[10px] text-white/80">{item.file.name}</span>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onRemoveFile(item.id);
+                      if (selectedFileId === item.id) {
+                        const remaining = safeFiles.filter((f) => f.id !== item.id);
+                        setSelectedFileId(remaining[0]?.id ?? null);
+                        if (remaining.length === 0) setShowAddInput(true);
+                      }
+                    }}
+                    aria-label={`Remove ${item.file.name}`}
+                    className="absolute -right-1.5 -top-1.5 hidden h-5 w-5 items-center justify-center rounded-full bg-black/80 text-white/80 hover:text-white group-hover/safe:flex"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                  </button>
+                </div>
+              );
+            })}
+
+            {/* + Add More Button */}
+            <button
+              type="button"
+              onClick={() => setShowAddInput(true)}
+              aria-label="Add more files"
+              className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-dashed transition-colors ${
+                showAddInput
+                  ? 'border-white bg-white/15 text-white'
+                  : 'border-white/30 bg-white/5 text-white/70 hover:border-white/60 hover:text-white'
+              }`}
+            >
+              <Plus className="h-5 w-5" />
+            </button>
+          </div>
+        )}
+
         {/* Body */}
-        <div className="flex-1 overflow-visible p-6 md:p-8">
-          {!selectedTool ? (
+        <div className="flex-1 overflow-visible p-5 md:p-7">
+          {/* View 1: Upload / Drop / Paste / URL Input */}
+          {(showAddInput || !activeFileItem) && !selectedTool ? (
+            <div className="mx-auto flex h-full max-w-2xl flex-col items-center justify-center gap-5">
+              <div
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={handleDrop}
+                onClick={() => fileInputRef.current?.click()}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') fileInputRef.current?.click();
+                }}
+                className="flex w-full cursor-pointer flex-col items-center justify-center rounded-3xl border-2 border-dashed border-white/25 bg-white/5 p-10 text-center transition-colors hover:border-white/50 hover:bg-white/10"
+              >
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  multiple
+                  accept={category.id === 'images' ? 'image/*' : undefined}
+                  onChange={(e) => handleFilesSelected(e.target.files)}
+                  className="hidden"
+                />
+                <Upload className="mb-3 h-10 w-10 text-white/80" />
+                <p className="text-base font-semibold text-white">
+                  Upload, Drag &amp; Drop, or Paste (Ctrl+V)
+                </p>
+              </div>
+
+              <form onSubmit={handleUrlImport} className="flex w-full gap-2">
+                <div className="flex flex-1 items-center rounded-xl border border-white/20 bg-white/5 px-3.5 py-2">
+                  <Link2 className="mr-2.5 h-4 w-4 shrink-0 text-white/50" />
+                  <input
+                    type="url"
+                    value={urlInput}
+                    onChange={(e) => setUrlInput(e.target.value)}
+                    placeholder="Or paste a direct file URL..."
+                    className="w-full bg-transparent text-xs text-white placeholder-white/40 outline-none"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="rounded-xl bg-white/15 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-white/25"
+                >
+                  Load
+                </button>
+              </form>
+              {urlError && <p className="text-xs text-red-300">{urlError}</p>}
+            </div>
+          ) : !selectedTool ? (
+            /* View 2: 10 Heading-Only Tool Cards for the selected Safe Space file */
             <div className="grid h-full grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
               {category.tools.map((tool) => (
                 <div
@@ -189,41 +330,23 @@ export default function CategoryWorkspace({ category, onClose }) {
               ))}
             </div>
           ) : (
-            <div ref={toolViewRef} className="mx-auto flex h-full max-w-3xl flex-col">
-              {!uploadedFile ? (
-                <div
-                  onDragOver={(e) => e.preventDefault()}
-                  onDrop={handleDrop}
-                  onClick={() => fileInputRef.current?.click()}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') fileInputRef.current?.click();
-                  }}
-                  className="m-auto flex w-full max-w-xl cursor-pointer flex-col items-center justify-center rounded-3xl border-2 border-dashed border-white/25 bg-white/5 p-12 text-center transition-colors hover:border-white/45 hover:bg-white/10"
-                >
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept={category.id === 'images' ? 'image/*' : undefined}
-                    onChange={handleFileChange}
-                    className="hidden"
-                  />
-                  <Upload className="mb-4 h-10 w-10 text-white/75" />
-                  <p className="text-base font-semibold text-white">
-                    Upload, drop, or paste (Ctrl+V)
-                  </p>
-                </div>
-              ) : category.id === 'images' ? (
+            /* View 3: Active Tool Editor */
+            <div className="mx-auto flex h-full max-w-4xl flex-col">
+              {category.id === 'images' && activeFileItem ? (
                 <ImageToolEditor
                   tool={selectedTool}
-                  file={uploadedFile}
-                  onResetFile={() => setUploadedFile(null)}
+                  file={activeFileItem.file}
+                  onResetFile={() => {
+                    setSelectedTool(null);
+                    setShowAddInput(true);
+                  }}
                 />
               ) : (
                 <div className="m-auto text-center text-sm text-white/75">
-                  <p className="font-semibold text-white">{uploadedFile.name}</p>
-                  <p className="mt-1">{(uploadedFile.size / 1024).toFixed(1)} KB</p>
+                  <p className="font-semibold text-white">{activeFileItem?.file.name}</p>
+                  <p className="mt-1">
+                    {activeFileItem ? `${(activeFileItem.file.size / 1024).toFixed(1)} KB` : ''}
+                  </p>
                 </div>
               )}
             </div>

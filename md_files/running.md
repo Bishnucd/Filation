@@ -47,3 +47,8 @@
   - Refined `src/components/CategoryWorkspace.jsx`: increased outer spacing (`p-6 sm:p-10 md:p-14`), reduced background blur (`backdrop-blur-[5px] bg-black/15`) so the grouped background remains recognizable, moved bare `X` close button (no circle) to the top-right edge, removed blue dots and body text from tool cards, and added top-right hover `Info` (`i`) tooltips layered at `z-50`.
   - Created `src/utils/imageProcessor.js` and `src/components/ImageToolEditor.jsx`: after uploading/dropping/pasting an image, displays top Download button, centered Before → After live preview, and simplified bottom controls (Convert, Resize, Compress with target KB + Lossy/Lossless, Crop, Rotate & Flip, Watermark, Filters, Strip EXIF) with hover `i` info badges.
   - Verified `npm run lint` (0 errors, 0 warnings) and `npm run build` (exit 0).
+- 2026-12-01 (Phase 2 — Browser Safe Space & Input-First Flow):
+  - Expanded zoomed workspace (`p-2.5 sm:p-4 md:p-5`) so only a slim border of the background remains around the edges.
+  - Added browser-session **Safe Space** in `src/App.jsx` & `src/components/CategoryWorkspace.jsx`: opens directly to the Input zone (Upload, Drag & Drop, Paste `Ctrl+V`, or direct URL), stores uploaded items as selectable thumbnail icons with a `+` Add More button and individual delete, persists across backing out to the homepage while the tab stays open, and automatically clears when the tab/website closes.
+  - Selecting a Safe Space item reveals the 10 heading-only tool cards; selecting a tool opens `ImageToolEditor` for that item.
+  - Verified `npm run lint` (0 errors, 0 warnings) and `npm run build` (exit 0).

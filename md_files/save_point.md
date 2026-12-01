@@ -1,0 +1,36 @@
+# Save Point Log
+
+## 2026-12-01 — Full Integration & Bug Fixes
+- **src/App.jsx**: Wired `Header`, `BackgroundScenes`, `CelestialLayer`, `CategoryCard` (inside 3D carousel), and `CarouselIndicators`. Fixed GSAP lifecycle bug by removing per-slide `ctx.revert()` and implemented true 3D spatial logic (`perspective`, `rotateY`, `translateZ`).
+- **src/components/Header.jsx**: Created to display `main-logo.png` at the top.
+- **src/components/CategoryLogo.jsx**: Created to render the folded-F logo using CSS `mask-image` tinted with category colors.
+- **src/components/CategoryCard.jsx**: Updated to render `CategoryLogo`, `category.number` (01-10), title, and description.
+- **src/components/BackgroundScenes.jsx**: Fixed GSAP crossfade lifecycle and added image preloading on mount to prevent flashes.
+- **src/components/CelestialLayer.jsx**: Completely overhauled. Rendered independent Sun and Moon with coordinate-based animations from `environmentStages.js`. Memoized stars to prevent re-render jumps and added twinkling.
+- **src/components/CarouselIndicators.jsx**: Created interactive navigation dots with `lucide-react` support.
+- **src/hooks/useCarousel.js**: Added `goToIndex`, touch swipe support, horizontal wheel navigation with `{ passive: false }`, and timer cleanup on unmount. Respects `prefers-reduced-motion`.
+- **src/data/environmentStages.js**: Added `moonPos` coordinates for all 10 stages.
+- **eslint.config.js**: Configured ESLint v9 for React/GSAP project.
+- **index.html**: Added strict Content-Security-Policy meta tag.
+- **package.json**: Added required ESLint plugins to `devDependencies`.
+
+---
+
+## 2026-12-01 — Final 5-Bug Fix
+- **src/components/BackgroundScenes.jsx**: Fixed `cat.bg` → `cat.background` (was `url(undefined)`). Replaced per-slide GSAP timeline with mount-level `gsap.context()` using `overwrite: 'auto'`.
+- **src/components/CategoryCard.jsx**: Fixed `String(category.id).padStart(2, '0')` → `category.number` (was printing 'images', 'pdfs', etc. instead of '01'–'10').
+- **src/components/CelestialLayer.jsx**: Fixed `shadow` → `boxShadow` on sun and moon (invalid CSS property). Removed per-slide `ctx.revert()` from `useEffect([activeIndex, stars])`; now uses mount-level `gsap.context()` with cleanup only on unmount. Stars memoized with `useMemo` (no `Math.random()` in render).
+- **src/App.jsx**: Removed per-slide `ctx.revert()`; single mount-level `gsap.context()` for unmount cleanup only. Added signed wrapped offsets for smooth 10 → 1 wrap-around (1 slot step instead of 360° spin). Replaced invalid Tailwind class `transform-style-3d` with `style={{ transformStyle: 'preserve-3d' }}`.
+
+---
+
+## 2026-12-01 — Final 3-Bug Fix
+- **vite.config.ts**: Added `server: { host: 'localhost', port: 5173, open: true }` for auto-open browser.
+- **src/App.jsx**: Removed `<CarouselIndicators />` from render. Reduced carousel card footprint to `w-[72vw] max-w-[360px]`, tighter spacing `x: offset * 260`, scale `1.05` active, `0.8` neighbors.
+- **src/components/CategoryCard.jsx**: Reduced padding to `p-5`, smaller heading `text-3xl md:text-4xl`, smaller number label `text-xs`.
+- **src/hooks/useCarousel.js**: Fixed scroll freeze deadlock. Removed `activeIndex` from listener `useEffect` deps. Added `navigateRef`/`goToIndexRef` for stable callbacks. Clear previous `lockTimer` before starting new one. Timer cleanup only on unmount in separate `useEffect([], ...)`. Kept `{ passive: false }` on wheel, keyboard, and touch navigation.
+- **src/data/environmentStages.js**: Replaced solid opaque `skyTint` hex values with subtle translucent `rgba` tints so background illustrations remain clearly visible.
+- **src/components/CelestialLayer.jsx**: Fixed wrap-around detection using `prevIndexRef` (only triggering exit-right/enter-left on true `9 -> 0` and `0 -> 9` transitions), initialized orb position/color on mount, and removed unused `useMemo`.
+- **src/components/BackgroundScenes.jsx**: Restored background image preloading on mount, removed conflicting React inline `opacity` styles, and used `prevIndexRef` for layered GSAP scale+blur reveal.
+- **src/App.jsx**: Fixed outgoing card detection using `prevIndexRef` and mount-level `gsap.set` initialization.
+- **.gitignore**: Created to exclude `node_modules/`, `dist/`, `.env*`, and logs for local Git versioning.

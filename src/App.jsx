@@ -5,6 +5,7 @@ import { useCarousel } from './hooks/useCarousel';
 import BackgroundScenes from './components/BackgroundScenes';
 import CelestialLayer from './components/CelestialLayer';
 import CategoryCard from './components/CategoryCard';
+import CategoryWorkspace from './components/CategoryWorkspace';
 
 const getSignedOffset = (index, activeIndex, count) => {
   const raw = (index - activeIndex + count) % count;
@@ -33,10 +34,12 @@ const getSlotTransform = (offset, spacing) => {
 
 export default function App() {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [selectedCategory, setSelectedCategory] = useState(null);
   const count = categories.length;
   const { activeIndex, navigate } = useCarousel(count, {
     autoPlayMs: 3000,
-    isPaused: isSearchOpen,
+    isPaused: isSearchOpen || Boolean(selectedCategory),
+    isDisabled: Boolean(selectedCategory),
   });
   const carouselRef = useRef(null);
   const ctxRef = useRef(null);
@@ -78,7 +81,6 @@ export default function App() {
         const newOffset = getSignedOffset(i, activeIndex, count);
         const target = getSlotTransform(newOffset, spacing);
 
-        // If a slot wrapped across the back of the loop, snap it silently to the far side
         if (Math.abs(newOffset - prevOffset) > count / 2) {
           gsap.set(slot, {
             x: target.x + (newOffset > 0 ? 120 : -120),
@@ -119,10 +121,14 @@ export default function App() {
             <div
               key={category.id}
               onClick={() => {
-                if (!isActive) navigate(offset);
+                if (isActive) {
+                  setSelectedCategory(category);
+                } else {
+                  navigate(offset);
+                }
               }}
-              className={`category-slot absolute h-auto will-change-transform ${
-                isActive ? 'w-[78vw] max-w-[380px]' : 'w-28 md:w-32 cursor-pointer'
+              className={`category-slot absolute h-auto cursor-pointer will-change-transform ${
+                isActive ? 'w-[78vw] max-w-[380px]' : 'w-28 md:w-32'
               }`}
             >
               <CategoryCard category={category} isActive={isActive} />
@@ -130,6 +136,13 @@ export default function App() {
           );
         })}
       </main>
+
+      {selectedCategory && (
+        <CategoryWorkspace
+          category={selectedCategory}
+          onClose={() => setSelectedCategory(null)}
+        />
+      )}
     </div>
   );
 }

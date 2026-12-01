@@ -38,3 +38,8 @@
 - 2026-12-01 (Celestial Rapid-Scroll Lock):
   - Updated `src/components/CelestialLayer.jsx` to store `orbTlRef` and immediately kill any in-flight timeline/tween (`orbTlRef.current?.kill()`, `gsap.killTweensOf(orbRef.current)`) on every `activeIndex` change so rapid scrolling always locks cleanly onto the stage's fixed coordinates without tweaking.
   - Verified `npm run lint` (0 errors, 0 warnings) and `npm run build` (exit 0).
+- 2026-12-01 (Phase 2 — Step 1: Category Workspace Zoom-In):
+  - Added 10 tool definitions per category (100 tools total) to `src/data/categories.js`.
+  - Created `src/components/CategoryWorkspace.jsx`: clicking the active center category zooms its translucent box open over the blurred grouped background & sun/moon, displays all 10 tool options, includes an `X` button (and `Escape`) to zoom back down to the homepage, and zooms into a file Upload/Drop/Paste (`Ctrl+V`) view when a tool is selected.
+  - Updated `src/hooks/useCarousel.js` and `src/App.jsx` to pause auto-shift and disable carousel input while the workspace is open.
+  - Verified `npm run lint` (0 errors, 0 warnings) and `npm run build` (exit 0).

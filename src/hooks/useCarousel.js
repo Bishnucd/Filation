@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 
-export function useCarousel(count, { autoPlayMs = 3000, isPaused = false } = {}) {
+export function useCarousel(count, { autoPlayMs = 3000, isPaused = false, isDisabled = false } = {}) {
   const [activeIndex, setActiveIndex] = useState(0);
   const autoTimer = useRef(null);
   const wheelAccum = useRef(0);
@@ -14,21 +14,21 @@ export function useCarousel(count, { autoPlayMs = 3000, isPaused = false } = {})
       clearInterval(autoTimer.current);
       autoTimer.current = null;
     }
-    if (isPaused || autoPlayMs <= 0) return;
+    if (isPaused || isDisabled || autoPlayMs <= 0) return;
 
     autoTimer.current = setInterval(() => {
       if (document.activeElement?.tagName === 'INPUT') return;
       setActiveIndex((prev) => (prev + 1) % count);
     }, autoPlayMs);
-  }, [autoPlayMs, count, isPaused]);
+  }, [autoPlayMs, count, isPaused, isDisabled]);
 
   const navigate = useCallback((steps) => {
-    if (steps === 0) return;
+    if (isDisabled || steps === 0) return;
     if (document.activeElement?.tagName === 'INPUT') return;
 
     setActiveIndex((prev) => ((prev + steps) % count + count) % count);
     resetAutoTimer();
-  }, [count, resetAutoTimer]);
+  }, [count, isDisabled, resetAutoTimer]);
 
   // 3-second automatic progression
   useEffect(() => {
@@ -39,6 +39,8 @@ export function useCarousel(count, { autoPlayMs = 3000, isPaused = false } = {})
   }, [resetAutoTimer]);
 
   useEffect(() => {
+    if (isDisabled) return;
+
     const handleWheel = (e) => {
       e.preventDefault();
       const rawDelta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
@@ -50,13 +52,11 @@ export function useCarousel(count, { autoPlayMs = 3000, isPaused = false } = {})
         wheelAccum.current = 0;
       }, 160);
 
-      // Free continuous scroll: every 40px steps cleanly by 1 without skipping
       const threshold = 40;
       if (Math.abs(wheelAccum.current) >= threshold) {
         const steps = Math.trunc(wheelAccum.current / threshold);
         wheelAccum.current -= steps * threshold;
-        const dir = steps > 0 ? 1 : -1;
-        navigate(dir);
+        navigate(steps > 0 ? 1 : -1);
       }
     };
 
@@ -130,7 +130,7 @@ export function useCarousel(count, { autoPlayMs = 3000, isPaused = false } = {})
       window.removeEventListener('touchmove', handleTouchMove);
       window.removeEventListener('touchend', handleTouchEnd);
     };
-  }, [navigate]);
+  }, [isDisabled, navigate]);
 
   useEffect(() => {
     return () => {

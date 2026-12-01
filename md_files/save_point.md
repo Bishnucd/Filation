@@ -45,3 +45,6 @@
 - **src/main.jsx**: Enabled `gsap.ticker.lagSmoothing(0)` and `gsap.defaults({ force3D: true })` for native refresh-rate (VSync) GPU compositing.
 - **src/components/BackgroundScenes.jsx**: Removed heavy 4K `blur()` filter animation, added `img.decode()` preloading, and switched to monotonic `zCounterRef` layering so rapid/continuous scrolling never snaps or drops frames.
 - **src/components/CelestialLayer.jsx**: Stored the active orb timeline in `orbTlRef` and killed any previous timeline/tweens immediately on `activeIndex` updates so rapid scrolling never causes delayed `.set()` callbacks to yank or tweak the sun/moon position.
+- **src/data/categories.js**: Added `tools` array (10 tools per category, 100 total).
+- **src/components/CategoryWorkspace.jsx**: Created GSAP zoom-in/zoom-out category workspace overlay with blurred background preservation, `X` close button, 10-tool grid, and tool-level Upload/Drop/Paste view.
+- **src/hooks/useCarousel.js & src/App.jsx**: Added `isDisabled` support and wired clicking the active center card to open `CategoryWorkspace`.

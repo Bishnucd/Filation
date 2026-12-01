@@ -22,3 +22,7 @@
   - Updated `src/components/CategoryCard.jsx` and `src/App.jsx` so the left and right neighbouring categories appear as small clickable `CategoryLogo` icons flanking the active center card.
   - When moving forward (up-scroll/up-drag/next/3s auto), the right small icon pops into the center card while the center card shrinks to the left icon slot (and vice versa on backward/down).
   - Verified `npm run lint` (0 errors, 0 warnings) and `npm run build` (exit 0).
+- 2026-12-01 (Soft Compass-Arc Sun/Moon):
+  - Increased celestial orb size (`w-20 h-20`), lowered opacity (`0.45`–`0.58`), and replaced hard flat color with a smooth `radial-gradient` + `blur-[1px]` edge melt.
+  - Updated `environmentStages.js` to follow a gentle upper-sky compass arc (`top: 18%` -> `7%` -> `18%`), keeping the orb strictly in the upper sky and well clear of the center category cards.
+  - Verified `npm run lint` (0 errors, 0 warnings) and `npm run build` (exit 0).

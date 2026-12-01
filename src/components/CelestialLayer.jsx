@@ -3,6 +3,9 @@ import gsap from 'gsap';
 import { Search, X } from 'lucide-react';
 import { environmentStages } from '../data/environmentStages';
 
+const buildOrbGradient = (stage) =>
+  `radial-gradient(circle, ${stage.orbCore} 0%, ${stage.orbMid} 48%, ${stage.orbEdge} 75%)`;
+
 export default function CelestialLayer({ activeIndex, isSearchOpen, setIsSearchOpen }) {
   const containerRef = useRef(null);
   const orbRef = useRef(null);
@@ -19,9 +22,9 @@ export default function CelestialLayer({ activeIndex, isSearchOpen, setIsSearchO
         yPercent: -50,
         left: initialStage.orbPos.left,
         top: initialStage.orbPos.top,
-        backgroundColor: initialStage.orbColor,
-        boxShadow: `0 0 36px ${initialStage.orbGlow}`,
-        opacity: 1,
+        background: buildOrbGradient(initialStage),
+        boxShadow: `0 0 42px 8px ${initialStage.orbGlow}`,
+        opacity: initialStage.orbOpacity,
       });
     }, containerRef);
 
@@ -39,14 +42,15 @@ export default function CelestialLayer({ activeIndex, isSearchOpen, setIsSearchO
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const exitDur = reduced ? 0.1 : 0.35;
     const enterDur = reduced ? 0.15 : 0.55;
-    const moveDur = reduced ? 0.2 : 0.8;
+    const moveDur = reduced ? 0.2 : 0.85;
 
     ctxRef.current.add(() => {
-      // True wrap-around: 10 -> 1 (exit right, enter left)
+      // True wrap-around: 10 -> 1 (exit right along arc, enter left along arc)
       if (prevIndex === lastIdx && activeIndex === 0) {
         const tl = gsap.timeline();
         tl.to(orbRef.current, {
           left: '108%',
+          top: '22%',
           opacity: 0,
           duration: exitDur,
           ease: 'power2.in',
@@ -54,24 +58,26 @@ export default function CelestialLayer({ activeIndex, isSearchOpen, setIsSearchO
         })
           .set(orbRef.current, {
             left: '-8%',
-            top: stage.orbPos.top,
-            backgroundColor: stage.orbColor,
-            boxShadow: `0 0 36px ${stage.orbGlow}`,
+            top: '22%',
+            background: buildOrbGradient(stage),
+            boxShadow: `0 0 42px 8px ${stage.orbGlow}`,
           })
           .to(orbRef.current, {
             left: stage.orbPos.left,
-            opacity: 1,
+            top: stage.orbPos.top,
+            opacity: stage.orbOpacity,
             duration: enterDur,
             ease: 'power2.out',
           });
         return;
       }
 
-      // True wrap-around: 1 -> 10 (exit left, enter right)
+      // True wrap-around: 1 -> 10 (exit left along arc, enter right along arc)
       if (prevIndex === 0 && activeIndex === lastIdx) {
         const tl = gsap.timeline();
         tl.to(orbRef.current, {
           left: '-8%',
+          top: '22%',
           opacity: 0,
           duration: exitDur,
           ease: 'power2.in',
@@ -79,26 +85,27 @@ export default function CelestialLayer({ activeIndex, isSearchOpen, setIsSearchO
         })
           .set(orbRef.current, {
             left: '108%',
-            top: stage.orbPos.top,
-            backgroundColor: stage.orbColor,
-            boxShadow: `0 0 36px ${stage.orbGlow}`,
+            top: '22%',
+            background: buildOrbGradient(stage),
+            boxShadow: `0 0 42px 8px ${stage.orbGlow}`,
           })
           .to(orbRef.current, {
             left: stage.orbPos.left,
-            opacity: 1,
+            top: stage.orbPos.top,
+            opacity: stage.orbOpacity,
             duration: enterDur,
             ease: 'power2.out',
           });
         return;
       }
 
-      // Normal horizontal sweep & Sun <-> Moon morph
+      // Normal compass-arc sweep & Sun <-> Moon morph
       gsap.to(orbRef.current, {
         left: stage.orbPos.left,
         top: stage.orbPos.top,
-        backgroundColor: stage.orbColor,
-        boxShadow: `0 0 36px ${stage.orbGlow}`,
-        opacity: 1,
+        background: buildOrbGradient(stage),
+        boxShadow: `0 0 42px 8px ${stage.orbGlow}`,
+        opacity: stage.orbOpacity,
         duration: moveDur,
         ease: 'power2.inOut',
         overwrite: 'auto',
@@ -124,15 +131,15 @@ export default function CelestialLayer({ activeIndex, isSearchOpen, setIsSearchO
         style={{ backgroundColor: environmentStages[activeIndex].skyTint }}
       />
 
-      {/* Single Morphing Sun/Moon Orb (Click to toggle search bar) */}
+      {/* Single Soft-Edged Morphing Sun/Moon Orb (Click to toggle search bar) */}
       <button
         type="button"
         ref={orbRef}
         onClick={() => setIsSearchOpen((prev) => !prev)}
         aria-label={isSearchOpen ? 'Close search bar' : 'Open search bar'}
-        className="absolute w-12 h-12 rounded-full cursor-pointer pointer-events-auto flex items-center justify-center group transition-transform duration-300 hover:scale-110 focus:outline-none"
+        className="absolute w-20 h-20 rounded-full cursor-pointer pointer-events-auto flex items-center justify-center group transition-transform duration-300 hover:scale-110 focus:outline-none blur-[1px]"
       >
-        <Search className="text-black/30 group-hover:text-black/60 transition-colors w-4 h-4" />
+        <Search className="text-black/25 group-hover:text-black/55 transition-colors w-4 h-4" />
       </button>
 
       {/* Faint Search Bar UI */}

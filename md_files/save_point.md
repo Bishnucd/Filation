@@ -38,3 +38,4 @@
 - **src/data/categories.js**: Aligned all 10 categories to the visual character's age progression from childhood (`01 Images`) to old age (`10 PDFs`).
 - **src/App.jsx & src/components/CelestialLayer.jsx**: Connected `isSearchOpen` state so auto-shift pauses while the search bar is open.
 - **src/components/CategoryCard.jsx & src/App.jsx**: Added 3-slot icon-rail transitions where previous/next categories render as small clickable `CategoryLogo` icons on the left and right of the active center card, smoothly popping in/out with GSAP on wheel, drag, swipe, keyboard, and 3s auto-shift.
+- **src/data/environmentStages.js & src/components/CelestialLayer.jsx**: Increased orb size to `w-20 h-20`, lowered opacity (`0.45`–`0.58`), added smooth radial-gradient + soft edge blur, and curved the path into an upper-sky compass arc (`top: 18% -> 7% -> 18%`) clear of the center carousel.

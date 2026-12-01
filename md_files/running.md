@@ -35,3 +35,6 @@
   - Configured `gsap.ticker.lagSmoothing(0)` and `gsap.defaults({ force3D: true })` in `src/main.jsx` so animations lock cleanly to the display's native refresh rate (VSync) on 60Hz/120Hz/144Hz+ monitors.
   - Rewrote `src/components/BackgroundScenes.jsx` to pre-decode all 10 PNGs on mount (`img.decode()`), drop expensive CPU/GPU `filter: blur()` repaints, and use a monotonic `zCounterRef` so rapid/continuous scrolling never snaps outgoing layers.
   - Verified `npm run lint` (0 errors, 0 warnings) and `npm run build` (exit 0).
+- 2026-12-01 (Celestial Rapid-Scroll Lock):
+  - Updated `src/components/CelestialLayer.jsx` to store `orbTlRef` and immediately kill any in-flight timeline/tween (`orbTlRef.current?.kill()`, `gsap.killTweensOf(orbRef.current)`) on every `activeIndex` change so rapid scrolling always locks cleanly onto the stage's fixed coordinates without tweaking.
+  - Verified `npm run lint` (0 errors, 0 warnings) and `npm run build` (exit 0).

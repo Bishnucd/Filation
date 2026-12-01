@@ -26,3 +26,8 @@
   - Increased celestial orb size (`w-20 h-20`), lowered opacity (`0.45`–`0.58`), and replaced hard flat color with a smooth `radial-gradient` + `blur-[1px]` edge melt.
   - Updated `environmentStages.js` to follow a gentle upper-sky compass arc (`top: 18%` -> `7%` -> `18%`), keeping the orb strictly in the upper sky and well clear of the center category cards.
   - Verified `npm run lint` (0 errors, 0 warnings) and `npm run build` (exit 0).
+- 2026-12-01 (4-Bug Polish):
+  - Updated `src/data/environmentStages.js` & `src/components/CelestialLayer.jsx` with a vivid golden-white sun core fading into rich orange, sharper lunar disc edges, and reliable `wrappedForward`/`wrappedBackward` exit-right/enter-left transitions.
+  - Updated `src/App.jsx` & `src/components/CategoryCard.jsx` so all 10 category boxes are simultaneously visible in a continuous translucent glass loop around the active center card.
+  - Updated `src/hooks/useCarousel.js` for free continuous scrolling/dragging/swiping (`±1` per threshold, zero lockouts/skipped slides).
+  - Verified `npm run lint` (0 errors, 0 warnings) and `npm run build` (exit 0).

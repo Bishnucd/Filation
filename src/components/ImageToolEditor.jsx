@@ -4,7 +4,9 @@ import {
   compressImage,
   convertImage,
   filterOrWatermarkImage,
+  imageToPdf,
   loadImageFromFile,
+  removeBackgroundSimple,
   resizeImage,
   transformImage,
 } from '../utils/imageProcessor';
@@ -98,8 +100,12 @@ export default function ImageToolEditor({ tool, file, onResetFile }) {
           res = await filterOrWatermarkImage(sourceInfo.img, { watermarkText });
         } else if (tool.id === 'img-filters') {
           res = await filterOrWatermarkImage(sourceInfo.img, { brightness, contrast, grayscale });
+        } else if (tool.id === 'img-bg-remove') {
+          res = await removeBackgroundSimple(sourceInfo.img);
+        } else if (tool.id === 'img-to-pdf') {
+          res = await imageToPdf(sourceInfo.img);
         } else {
-          // Strip EXIF / fallback clean re-encode
+          // Strip EXIF / clean re-encode
           res = await convertImage(sourceInfo.img, { mimeType: 'image/png' });
         }
 
@@ -195,11 +201,18 @@ export default function ImageToolEditor({ tool, file, onResetFile }) {
 
         <div className="flex flex-col items-center gap-2">
           {outputInfo ? (
-            <img
-              src={outputInfo.url}
-              alt="Processed"
-              className="max-h-40 max-w-[38vw] rounded-xl border border-white/25 object-contain shadow-lg sm:max-h-52 sm:max-w-[260px]"
-            />
+            outputInfo.ext === 'pdf' ? (
+              <div className="flex h-36 w-48 flex-col items-center justify-center rounded-xl border border-white/25 bg-white/10 p-4 text-center shadow-lg">
+                <span className="text-lg font-bold text-white">PDF Ready</span>
+                <span className="mt-1 text-xs text-white/70">{outputInfo.sizeKb} KB</span>
+              </div>
+            ) : (
+              <img
+                src={outputInfo.url}
+                alt="Processed"
+                className="max-h-40 max-w-[38vw] rounded-xl border border-white/25 object-contain shadow-lg sm:max-h-52 sm:max-w-[260px]"
+              />
+            )
           ) : (
             <div className="flex h-36 w-48 items-center justify-center rounded-xl border border-white/15 bg-white/5 text-xs text-white/50">
               Processing…

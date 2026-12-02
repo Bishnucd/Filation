@@ -52,3 +52,9 @@
   - Added browser-session **Safe Space** in `src/App.jsx` & `src/components/CategoryWorkspace.jsx`: opens directly to the Input zone (Upload, Drag & Drop, Paste `Ctrl+V`, or direct URL), stores uploaded items as selectable thumbnail icons with a `+` Add More button and individual delete, persists across backing out to the homepage while the tab stays open, and automatically clears when the tab/website closes.
   - Selecting a Safe Space item reveals the 10 heading-only tool cards; selecting a tool opens `ImageToolEditor` for that item.
   - Verified `npm run lint` (0 errors, 0 warnings) and `npm run build` (exit 0).
+- 2026-12-02 (All 100 Tools & Complete features.md Catalog):
+  - Updated `md_files/features.md` with the complete, clean 100-tool catalog (10 categories × 10 options) and removed conflicting legacy items.
+  - Created `src/utils/textDataProcessor.js` (40 tools for Text Files, Web Documents, Data Files, Spreadsheets) and `src/utils/docFontProcessor.js` (50 tools for Fonts, E-books, Presentations, Documents, PDFs, including native PDF generation & font preview).
+  - Enhanced `src/utils/imageProcessor.js` and `src/components/ImageToolEditor.jsx` with `removeBackgroundSimple` and `imageToPdf`.
+  - Created `src/components/UniversalToolEditor.jsx` and wired it in `src/components/CategoryWorkspace.jsx` so every category and all 100 tools have a live Before → After editor, top Download button, and simplified bottom controls with hover `i` tooltips.
+  - Verified `npm run lint` (0 errors, 0 warnings) and `npm run build` (exit 0).

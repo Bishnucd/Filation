@@ -3,6 +3,7 @@ import gsap from 'gsap';
 import { ArrowLeft, Info, Link2, Plus, Trash2, Upload, X } from 'lucide-react';
 import CategoryLogo from './CategoryLogo';
 import ImageToolEditor from './ImageToolEditor';
+import UniversalToolEditor from './UniversalToolEditor';
 
 export default function CategoryWorkspace({
   category,
@@ -342,12 +343,15 @@ export default function CategoryWorkspace({
                   }}
                 />
               ) : (
-                <div className="m-auto text-center text-sm text-white/75">
-                  <p className="font-semibold text-white">{activeFileItem?.file.name}</p>
-                  <p className="mt-1">
-                    {activeFileItem ? `${(activeFileItem.file.size / 1024).toFixed(1)} KB` : ''}
-                  </p>
-                </div>
+                <UniversalToolEditor
+                  category={category}
+                  tool={selectedTool}
+                  file={activeFileItem.file}
+                  onResetFile={() => {
+                    setSelectedTool(null);
+                    setShowAddInput(true);
+                  }}
+                />
               )}
             </div>
           )}

@@ -52,3 +52,7 @@
 - **src/utils/imageProcessor.js & src/components/ImageToolEditor.jsx**: Implemented live client-side HTML5 Canvas image processing (Convert, Resize, Compress with target KB + Lossy/Lossless, Crop, Rotate & Flip, Watermark, Filters) with top Download button, Before → After center preview, and minimal bottom controls + hover `i` tooltips.
 - **src/components/CategoryWorkspace.jsx**: Adjusted outer inset & subtle blur, removed circle around `X`, removed dots/body text from tool cards, and added `z-50` hover `i` tooltips.
 - **src/App.jsx & src/components/CategoryWorkspace.jsx**: Implemented browser-session Safe Space (`safeSpaceByCat`) with Upload/Drop/Paste/URL input, selectable thumbnail strip, `+` Add More button, delete per item, and automatic cleanup on tab close; expanded workspace inset to `p-2.5 sm:p-4 md:p-5`.
+- **md_files/features.md**: Updated with the complete 100-tool catalog across all 10 categories and cleaned up legacy entries.
+- **src/utils/textDataProcessor.js & src/utils/docFontProcessor.js**: Implemented client-side processing for all 90 non-image tools across Text, Web, Data, Spreadsheets, Fonts, E-books, Presentations, Documents, and PDFs.
+- **src/utils/imageProcessor.js & src/components/ImageToolEditor.jsx**: Added `removeBackgroundSimple` and `imageToPdf` (valid PDF binary) with PDF Ready preview support.
+- **src/components/UniversalToolEditor.jsx & src/components/CategoryWorkspace.jsx**: Wired all 9 remaining categories to live Before → After editors with top Download and simplified bottom controls.

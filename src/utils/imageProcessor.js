@@ -162,3 +162,61 @@ export async function filterOrWatermarkImage(
   const blob = await canvasToBlob(canvas, 'image/png', 1);
   return { blob, width: sw, height: sh, ext: 'png' };
 }
+
+/**
+ * Simple client-side background removal: samples corner color and makes matching pixels transparent.
+ */
+export async function removeBackgroundSimple(img, tolerance = 38) {
+  const canvas = document.createElement('canvas');
+  canvas.width = img.naturalWidth;
+  canvas.height = img.naturalHeight;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(img, 0, 0);
+
+  const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const { data } = imageData;
+  const r0 = data[0];
+  const g0 = data[1];
+  const b0 = data[2];
+
+  for (let i = 0; i < data.length; i += 4) {
+    const dist = Math.hypot(data[i] - r0, data[i + 1] - g0, data[i + 2] - b0);
+    if (dist <= tolerance) {
+      data[i + 3] = 0;
+    }
+  }
+  ctx.putImageData(imageData, 0, 0);
+  const blob = await canvasToBlob(canvas, 'image/png', 1);
+  return { blob, width: canvas.width, height: canvas.height, ext: 'png' };
+}
+
+/**
+ * Wraps a JPEG image inside a valid single-page PDF binary.
+ */
+export async function imageToPdf(img) {
+  const canvas = document.createElement('canvas');
+  canvas.width = img.naturalWidth;
+  canvas.height = img.naturalHeight;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(img, 0, 0);
+
+  const jpgBlob = await canvasToBlob(canvas, 'image/jpeg', 0.9);
+  const jpgBytes = new Uint8Array(await jpgBlob.arrayBuffer());
+  const w = canvas.width;
+  const h = canvas.height;
+
+  const enc = new TextEncoder();
+  const contentStream = `q\n${w} 0 0 ${h} 0 0 cm\n/Im0 Do\nQ\n`;
+  const part1 = enc.encode(
+    `%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n` +
+    `2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n` +
+    `3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] /Contents 4 0 R /Resources << /XObject << /Im0 5 0 R >> >> >> endobj\n` +
+    `4 0 obj << /Length ${contentStream.length} >> stream\n${contentStream}endstream endobj\n` +
+    `5 0 obj << /Type /XObject /Subtype /Image /Width ${w} /Height ${h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpgBytes.length} >> stream\n`
+  );
+  const part2 = enc.encode(`\nendstream endobj\ntrailer << /Root 1 0 R >>\n%%EOF`);
+  const pdfBlob = new Blob([part1, jpgBytes, part2], { type: 'application/pdf' });
+  return { blob: pdfBlob, width: w, height: h, ext: 'pdf' };
+}

@@ -216,11 +216,30 @@ export function processDataTool(toolId, rawText, opts = {}) {
     }
     case 'data-convert':
     default: {
+      const target = opts.targetExt || 'xml';
       if (parsedJson) {
+        if (target === 'yaml') {
+          const yaml = Array.isArray(parsedJson)
+            ? parsedJson.map((item) => `- ${Object.entries(item || {}).map(([k, v]) => `${k}: ${v}`).join('\n  ')}`).join('\n')
+            : Object.entries(parsedJson).map(([k, v]) => `${k}: ${JSON.stringify(v)}`).join('\n');
+          return { content: yaml, ext: 'yaml', mime: 'text/yaml' };
+        }
+        if (target === 'toml') {
+          const toml = Object.entries(Array.isArray(parsedJson) ? parsedJson[0] || {} : parsedJson)
+            .map(([k, v]) => `${k} = ${JSON.stringify(v)}`)
+            .join('\n');
+          return { content: toml, ext: 'toml', mime: 'text/plain' };
+        }
+        if (target === 'csv') {
+          const arr = Array.isArray(parsedJson) ? parsedJson : [parsedJson];
+          const headers = Array.from(new Set(arr.flatMap((o) => (o && typeof o === 'object' ? Object.keys(o) : []))));
+          const rows = [headers, ...arr.map((o) => headers.map((h) => o?.[h] ?? ''))];
+          return { content: toCsv(rows), ext: 'csv', mime: 'text/csv' };
+        }
         const xml = `<root>\n${Object.entries(parsedJson).map(([k, v]) => `  <${k}>${String(v)}</${k}>`).join('\n')}\n</root>`;
         return { content: xml, ext: 'xml', mime: 'application/xml' };
       }
-      return { content: rawText, ext: 'txt', mime: 'text/plain' };
+      return { content: rawText, ext: target, mime: 'text/plain' };
     }
   }
 }

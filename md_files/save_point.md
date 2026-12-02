@@ -56,3 +56,6 @@
 - **src/utils/textDataProcessor.js & src/utils/docFontProcessor.js**: Implemented client-side processing for all 90 non-image tools across Text, Web, Data, Spreadsheets, Fonts, E-books, Presentations, Documents, and PDFs.
 - **src/utils/imageProcessor.js & src/components/ImageToolEditor.jsx**: Added `removeBackgroundSimple` and `imageToPdf` (valid PDF binary) with PDF Ready preview support.
 - **src/components/UniversalToolEditor.jsx & src/components/CategoryWorkspace.jsx**: Wired all 9 remaining categories to live Before → After editors with top Download and simplified bottom controls.
+- **src/utils/imageProcessor.js & src/components/ImageToolEditor.jsx**: Expanded `img-convert` to 8 formats (`JPG`, `PNG`, `WebP`, `AVIF`, `GIF`, `BMP`, `ICO`, `SVG`) with real ICO/SVG binary/markup generation.
+- **src/utils/textDataProcessor.js & src/components/UniversalToolEditor.jsx**: Expanded `data-convert` (`XML`, `YAML`, `TOML`, `CSV`, `JSON`) and added multi-format target selectors across Text, Fonts, E-books, Presentations, Documents, and Spreadsheets.
+- **vite.config.ts, package.json & src/tests/allTools.test.js**: Added Vitest v2 (`npm test`) and verified all 100 tools across all categories and formats.

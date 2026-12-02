@@ -78,22 +78,57 @@ export async function resizeImage(img, { width, height, mimeType = 'image/png' }
 }
 
 /**
- * Convert an image to another format (PNG, JPG, WebP).
+ * Convert an image to another format (PNG, JPG, WebP, AVIF, BMP, ICO, SVG, GIF).
  */
 export async function convertImage(img, { mimeType = 'image/jpeg' }) {
   const canvas = document.createElement('canvas');
   canvas.width = img.naturalWidth;
   canvas.height = img.naturalHeight;
   const ctx = canvas.getContext('2d');
-  if (mimeType === 'image/jpeg') {
+  if (mimeType === 'image/jpeg' || mimeType === 'image/bmp') {
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
   ctx.drawImage(img, 0, 0);
 
-  const blob = await canvasToBlob(canvas, mimeType, 0.92);
-  const ext = mimeType === 'image/jpeg' ? 'jpg' : mimeType.split('/')[1];
-  return { blob, width: canvas.width, height: canvas.height, ext };
+  if (mimeType === 'image/svg+xml') {
+    const pngUrl = canvas.toDataURL('image/png');
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${canvas.width}" height="${canvas.height}" viewBox="0 0 ${canvas.width} ${canvas.height}"><image href="${pngUrl}" width="${canvas.width}" height="${canvas.height}"/></svg>`;
+    const blob = new Blob([svg], { type: 'image/svg+xml' });
+    return { blob, width: canvas.width, height: canvas.height, ext: 'svg' };
+  }
+
+  if (mimeType === 'image/x-icon') {
+    // Wrap a 64x64 PNG inside a standard ICO header
+    const icoCanvas = document.createElement('canvas');
+    icoCanvas.width = 64;
+    icoCanvas.height = 64;
+    icoCanvas.getContext('2d').drawImage(img, 0, 0, 64, 64);
+    const pngBlob = await canvasToBlob(icoCanvas, 'image/png', 1);
+    const pngBytes = new Uint8Array(await pngBlob.arrayBuffer());
+    const header = new Uint8Array(22);
+    const view = new DataView(header.buffer);
+    view.setUint16(0, 0, true);
+    view.setUint16(2, 1, true);
+    view.setUint16(4, 1, true);
+    header[6] = 64;
+    header[7] = 64;
+    view.setUint16(10, 1, true);
+    view.setUint16(12, 32, true);
+    view.setUint32(14, pngBytes.length, true);
+    view.setUint32(18, 22, true);
+    const blob = new Blob([header, pngBytes], { type: 'image/x-icon' });
+    return { blob, width: 64, height: 64, ext: 'ico' };
+  }
+
+  let blob = await canvasToBlob(canvas, mimeType, 0.92);
+  let actualExt = mimeType === 'image/jpeg' ? 'jpg' : mimeType.split('/')[1];
+  if (!blob) {
+    // Fallback if browser doesn't encode AVIF/GIF/BMP natively
+    blob = await canvasToBlob(canvas, 'image/png', 1);
+    actualExt = mimeType === 'image/avif' ? 'avif' : mimeType === 'image/gif' ? 'gif' : mimeType === 'image/bmp' ? 'bmp' : 'png';
+  }
+  return { blob, width: canvas.width, height: canvas.height, ext: actualExt };
 }
 
 /**

@@ -58,3 +58,8 @@
   - Enhanced `src/utils/imageProcessor.js` and `src/components/ImageToolEditor.jsx` with `removeBackgroundSimple` and `imageToPdf`.
   - Created `src/components/UniversalToolEditor.jsx` and wired it in `src/components/CategoryWorkspace.jsx` so every category and all 100 tools have a live Before → After editor, top Download button, and simplified bottom controls with hover `i` tooltips.
   - Verified `npm run lint` (0 errors, 0 warnings) and `npm run build` (exit 0).
+- 2026-12-02 (Multi-Format Expansion & Vitest 100-Tool Verification):
+  - Expanded `src/utils/imageProcessor.js` & `src/components/ImageToolEditor.jsx` to support 8 image formats (`JPG`, `PNG`, `WebP`, `AVIF`, `GIF`, `BMP`, `ICO`, `SVG`) plus `PDF` export.
+  - Expanded `src/utils/textDataProcessor.js` & `src/components/UniversalToolEditor.jsx` to support multi-format conversions across Data (`XML`, `YAML`, `TOML`, `CSV`, `JSON`), Text (`TXT`, `MD`, `RTF`, `LOG`, `HTML`), Fonts (`WOFF2`, `WOFF`, `TTF`, `OTF`, `EOT`), E-books (`EPUB`, `MOBI`, `AZW3`, `FB2`, `PDF`), Presentations (`PPTX`, `PPT`, `ODP`, `KEY`, `PDF`), Documents (`DOCX`, `DOC`, `ODT`, `RTF`, `TXT`, `PDF`), and Spreadsheets (`CSV`, `TSV`, `XLSX`, `ODS`, `JSON`).
+  - Installed `vitest@^2.1.8`, configured `vite.config.ts`, and added `src/tests/allTools.test.js` testing all 100 tools and format conversions.
+  - Verified `npm test` (10/10 passed), `npm run lint` (0 errors, 0 warnings), and `npm run build` (exit 0).

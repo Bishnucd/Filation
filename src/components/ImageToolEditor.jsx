@@ -231,16 +231,25 @@ export default function ImageToolEditor({ tool, file, onResetFile }) {
         {tool.id === 'img-convert' && (
           <>
             <InfoBadge text="Select the output image format to convert into." />
-            {['image/jpeg', 'image/png', 'image/webp'].map((fmt) => (
+            {[
+              { mime: 'image/jpeg', label: 'JPG' },
+              { mime: 'image/png', label: 'PNG' },
+              { mime: 'image/webp', label: 'WebP' },
+              { mime: 'image/avif', label: 'AVIF' },
+              { mime: 'image/gif', label: 'GIF' },
+              { mime: 'image/bmp', label: 'BMP' },
+              { mime: 'image/x-icon', label: 'ICO' },
+              { mime: 'image/svg+xml', label: 'SVG' },
+            ].map(({ mime, label }) => (
               <button
-                key={fmt}
+                key={mime}
                 type="button"
-                onClick={() => setTargetFormat(fmt)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold uppercase transition-colors ${
-                  targetFormat === fmt ? 'bg-white text-black' : 'bg-white/10 text-white/80 hover:bg-white/20'
+                onClick={() => setTargetFormat(mime)}
+                className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                  targetFormat === mime ? 'bg-white text-black' : 'bg-white/10 text-white/80 hover:bg-white/20'
                 }`}
               >
-                {fmt === 'image/jpeg' ? 'JPG' : fmt.split('/')[1]}
+                {label}
               </button>
             ))}
           </>

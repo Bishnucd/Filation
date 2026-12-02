@@ -73,9 +73,9 @@ export default function UniversalToolEditor({ category, tool, file, onResetFile 
         } else if (category.id === 'web') {
           res = processWebTool(tool.id, text);
         } else if (category.id === 'data') {
-          res = processDataTool(tool.id, text, { minify });
+          res = processDataTool(tool.id, text, { minify, targetExt });
         } else {
-          res = processSpreadsheetTool(tool.id, text, { outDelim });
+          res = processSpreadsheetTool(tool.id, text, { outDelim, targetExt });
         }
 
         if (cancelled) return;
@@ -322,13 +322,21 @@ export default function UniversalToolEditor({ category, tool, file, onResetFile 
           />
         )}
 
-        {(tool.id === 'txt-convert' || tool.id === 'font-convert') &&
-          (tool.id === 'txt-convert' ? ['txt', 'md', 'rtf'] : ['woff2', 'woff', 'ttf']).map((ext) => (
+        {['txt-convert', 'font-convert', 'data-convert', 'ebook-convert', 'ppt-convert', 'doc-convert', 'sheet-convert'].includes(tool.id) &&
+          (
+            tool.id === 'txt-convert' ? ['txt', 'md', 'rtf', 'log', 'html']
+              : tool.id === 'font-convert' ? ['woff2', 'woff', 'ttf', 'otf', 'eot']
+                : tool.id === 'data-convert' ? ['xml', 'yaml', 'toml', 'csv', 'json']
+                  : tool.id === 'ebook-convert' ? ['epub', 'mobi', 'azw3', 'fb2', 'pdf']
+                    : tool.id === 'ppt-convert' ? ['pptx', 'ppt', 'odp', 'key', 'pdf']
+                      : tool.id === 'doc-convert' ? ['docx', 'doc', 'odt', 'rtf', 'txt', 'pdf']
+                        : ['csv', 'tsv', 'xlsx', 'ods', 'json']
+          ).map((ext) => (
             <button
               key={ext}
               type="button"
               onClick={() => setTargetExt(ext)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-semibold uppercase ${
+              className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold uppercase ${
                 targetExt === ext ? 'bg-white text-black' : 'bg-white/10 text-white/80 hover:bg-white/20'
               }`}
             >

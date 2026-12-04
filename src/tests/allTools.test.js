@@ -211,6 +211,10 @@ describe('Images (10 tools) across all 10 formats, units, target KB & watermarks
         expect(res.ext).toBe(fmt.ext);
       }
 
+      const targetedPng = await convertImage(img, { mimeType: 'image/png', targetKb: 70 });
+      expect(targetedPng.ext).toBe('png');
+      expect(targetedPng.blob).toBeTruthy();
+
       const resized = await resizeImage(img, { width: 80, height: 40 });
       expect(resized.width).toBe(80);
       expect(resized.height).toBe(40);

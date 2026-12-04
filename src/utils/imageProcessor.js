@@ -152,53 +152,94 @@ export const CONVERT_IMAGE_FORMATS = [
 ];
 
 /**
- * Convert an image across all 10 requested image formats.
+ * Convert an image across all 10 requested image formats, with optional Target KB size control.
  */
-export async function convertImage(img, { mimeType = 'image/jpeg', extOverride = '' }) {
-  const canvas = document.createElement('canvas');
-  canvas.width = img.naturalWidth;
-  canvas.height = img.naturalHeight;
-  const ctx = canvas.getContext('2d');
-  if (mimeType === 'image/jpeg' || mimeType === 'image/bmp') {
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-  }
-  ctx.drawImage(img, 0, 0);
-
-  if (mimeType === 'image/svg+xml') {
-    const pngUrl = canvas.toDataURL('image/png');
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${canvas.width}" height="${canvas.height}" viewBox="0 0 ${canvas.width} ${canvas.height}"><image href="${pngUrl}" width="${canvas.width}" height="${canvas.height}"/></svg>`;
-    return { blob: new Blob([svg], { type: 'image/svg+xml' }), width: canvas.width, height: canvas.height, ext: 'svg' };
-  }
-
-  if (mimeType === 'image/x-icon') {
-    const icoCanvas = document.createElement('canvas');
-    icoCanvas.width = 64;
-    icoCanvas.height = 64;
-    icoCanvas.getContext('2d').drawImage(img, 0, 0, 64, 64);
-    const pngBlob = await canvasToBlob(icoCanvas, 'image/png', 1);
-    const pngBytes = new Uint8Array(await pngBlob.arrayBuffer());
-    const header = new Uint8Array(22);
-    const view = new DataView(header.buffer);
-    view.setUint16(0, 0, true);
-    view.setUint16(2, 1, true);
-    view.setUint16(4, 1, true);
-    header[6] = 64;
-    header[7] = 64;
-    view.setUint16(10, 1, true);
-    view.setUint16(12, 32, true);
-    view.setUint32(14, pngBytes.length, true);
-    view.setUint32(18, 22, true);
-    return { blob: new Blob([header, pngBytes], { type: 'image/x-icon' }), width: 64, height: 64, ext: 'ico' };
-  }
-
-  let blob = await canvasToBlob(canvas, mimeType, 0.92);
+export async function convertImage(img, { mimeType = 'image/jpeg', extOverride = '', targetKb = '' }) {
   const matched = CONVERT_IMAGE_FORMATS.find((f) => f.mime === mimeType);
-  let actualExt = extOverride || matched?.ext || (mimeType === 'image/jpeg' ? 'jpg' : mimeType.split('/')[1]);
-  if (!blob) {
-    blob = await canvasToBlob(canvas, 'image/png', 1);
+  const actualExt = extOverride || matched?.ext || (mimeType === 'image/jpeg' ? 'jpg' : mimeType.split('/')[1]);
+
+  const encodeAt = async (scale, quality) => {
+    const w = Math.max(1, Math.round(img.naturalWidth * scale));
+    const h = Math.max(1, Math.round(img.naturalHeight * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (mimeType === 'image/jpeg' || mimeType === 'image/bmp') {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, w, h);
+    }
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0, w, h);
+
+    if (mimeType === 'image/svg+xml') {
+      const pngUrl = canvas.toDataURL('image/png');
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><image href="${pngUrl}" width="${w}" height="${h}"/></svg>`;
+      return { blob: new Blob([svg], { type: 'image/svg+xml' }), width: w, height: h, ext: 'svg' };
+    }
+
+    if (mimeType === 'image/x-icon') {
+      const icoSize = Math.min(64, w, h);
+      const icoCanvas = document.createElement('canvas');
+      icoCanvas.width = icoSize;
+      icoCanvas.height = icoSize;
+      icoCanvas.getContext('2d').drawImage(img, 0, 0, icoSize, icoSize);
+      const pngBlob = await canvasToBlob(icoCanvas, 'image/png', 1);
+      const pngBytes = new Uint8Array(await pngBlob.arrayBuffer());
+      const header = new Uint8Array(22);
+      const view = new DataView(header.buffer);
+      view.setUint16(0, 0, true);
+      view.setUint16(2, 1, true);
+      view.setUint16(4, 1, true);
+      header[6] = icoSize;
+      header[7] = icoSize;
+      view.setUint16(10, 1, true);
+      view.setUint16(12, 32, true);
+      view.setUint32(14, pngBytes.length, true);
+      view.setUint32(18, 22, true);
+      return { blob: new Blob([header, pngBytes], { type: 'image/x-icon' }), width: icoSize, height: icoSize, ext: 'ico' };
+    }
+
+    let blob = await canvasToBlob(canvas, mimeType, quality);
+    if (!blob) {
+      blob = await canvasToBlob(canvas, 'image/png', 1);
+    }
+    return { blob, width: w, height: h, ext: actualExt };
+  };
+
+  const targetNum = Number(targetKb);
+  if (!targetKb || !Number.isFinite(targetNum) || targetNum <= 0) {
+    return encodeAt(1, 0.92);
   }
-  return { blob, width: canvas.width, height: canvas.height, ext: actualExt };
+
+  const targetBytes = Math.max(2, targetNum) * 1024;
+  const isLossy = ['image/jpeg', 'image/webp', 'image/avif'].includes(mimeType);
+
+  // First try adjusting quality for lossy formats at full resolution
+  if (isLossy) {
+    let low = 0.08;
+    let high = 0.95;
+    let best = await encodeAt(1, 0.75);
+    for (let i = 0; i < 6; i += 1) {
+      const mid = (low + high) / 2;
+      const cand = await encodeAt(1, mid);
+      best = cand;
+      if (cand.blob && cand.blob.size > targetBytes) high = mid;
+      else low = mid;
+    }
+    if (best.blob && best.blob.size <= targetBytes) return best;
+  }
+
+  // Scale dimensions smoothly so PNG / SVG / other formats hit target KB accurately
+  let scale = 1;
+  let best = await encodeAt(scale, 0.82);
+  for (let i = 0; i < 7; i += 1) {
+    if (!best.blob || best.blob.size <= targetBytes) break;
+    scale *= Math.max(0.45, Math.sqrt(targetBytes / best.blob.size) * 0.92);
+    best = await encodeAt(scale, 0.78);
+  }
+  return best;
 }
 
 /**

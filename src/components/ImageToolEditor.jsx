@@ -65,6 +65,8 @@ export default function ImageToolEditor({ tool, files, onResetFile }) {
 
   // 1. Convert
   const [targetFormat, setTargetFormat] = useState(CONVERT_IMAGE_FORMATS[0]);
+  const [convertSizePreset, setConvertSizePreset] = useState('');
+  const [convertCustomKb, setConvertCustomKb] = useState('70');
   // 2. Resize
   const [resizeUnit, setResizeUnit] = useState('px');
   const [resizeW, setResizeW] = useState('');
@@ -140,7 +142,8 @@ export default function ImageToolEditor({ tool, files, onResetFile }) {
 
   const runToolForImage = async (img) => {
     if (tool.id === 'img-convert') {
-      return convertImage(img, { mimeType: targetFormat.mime, extOverride: targetFormat.ext });
+      const targetKb = convertSizePreset === 'custom' ? convertCustomKb : convertSizePreset;
+      return convertImage(img, { mimeType: targetFormat.mime, extOverride: targetFormat.ext, targetKb });
     }
     if (tool.id === 'img-resize') {
       const pxW = unitToPixels(resizeW, resizeUnit, img.naturalWidth);
@@ -223,6 +226,8 @@ export default function ImageToolEditor({ tool, files, onResetFile }) {
     sourceInfo,
     tool.id,
     targetFormat,
+    convertSizePreset,
+    convertCustomKb,
     resizeUnit,
     resizeW,
     resizeH,
@@ -393,7 +398,7 @@ export default function ImageToolEditor({ tool, files, onResetFile }) {
       <div className="flex max-h-36 flex-wrap items-center justify-center gap-2 overflow-y-auto rounded-2xl border border-white/15 bg-black/25 px-3.5 py-2.5">
         {tool.id === 'img-convert' && (
           <>
-            <InfoBadge text="Select any of the 10 supported output image formats." />
+            <InfoBadge text="Select any of the 10 output formats and an optional Target KB size." />
             {CONVERT_IMAGE_FORMATS.map((fmt) => (
               <button
                 key={fmt.id}
@@ -406,6 +411,35 @@ export default function ImageToolEditor({ tool, files, onResetFile }) {
                 {fmt.label}
               </button>
             ))}
+            <select
+              value={convertSizePreset}
+              onChange={(e) => setConvertSizePreset(e.target.value)}
+              aria-label="Optional target size"
+              className="rounded-lg border border-white/20 bg-neutral-900 px-2.5 py-1 text-xs text-white outline-none"
+            >
+              <option value="">Target Size: Original</option>
+              <option value="15">15 KB</option>
+              <option value="30">30 KB</option>
+              <option value="50">50 KB</option>
+              <option value="70">70 KB</option>
+              <option value="100">100 KB</option>
+              <option value="200">200 KB</option>
+              <option value="500">500 KB</option>
+              <option value="custom">Custom KB</option>
+            </select>
+            {convertSizePreset === 'custom' && (
+              <div className="flex items-center gap-1">
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={convertCustomKb}
+                  onChange={(e) => setConvertCustomKb(e.target.value)}
+                  aria-label="Custom target KB"
+                  className="no-spinners w-16 rounded-lg border border-white/20 bg-black/30 px-2 py-1 text-center text-xs text-white outline-none"
+                />
+                <span className="text-xs text-white/60">KB</span>
+              </div>
+            )}
           </>
         )}
 

@@ -76,3 +76,7 @@
     - `Watermark`: 5 watermark layout types + `Delete Watermark` toggle.
     - `Filters`: 9 sliders + 10 one-click presets + Reset (20 options).
   - Verified `npm test` (10/10 passed), `npm run lint` (0 errors, 0 warnings), and `npm run build` (exit 0).
+- 2026-12-04 (Nested Popup Size & Clarity + Compact Controls):
+  - Adjusted nested tool popup in `CategoryWorkspace.jsx` (`p-5 sm:p-7 md:p-9`, full width, `bg-black/35 backdrop-blur-md`) with a lighter, less blurry backdrop (`bg-black/15 backdrop-blur-[2px]`) so it's nearly the same size as the first popup and keeps the background clearly visible.
+  - Compacted bottom tool controls in `ImageToolEditor.jsx` (`max-h-36`, tighter padding/gaps).
+  - Verified `npm test` (10/10 passed), `npm run lint` (0 errors, 0 warnings), and `npm run build` (exit 0).

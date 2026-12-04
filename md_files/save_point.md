@@ -63,3 +63,4 @@
 - **src/components/ManualBgCanvas.jsx**: Added interactive canvas for `Remove BG` with Manual `Erase`/`Restore` dropdown, Brush size, Zoom (`1x`–`3.5x`), and Undo.
 - **src/utils/imageProcessor.js & src/components/ImageToolEditor.jsx**: Upgraded all 10 Image tools (10 Convert formats, 10 Resize units + OR Target KB without spinner arrows, Lossy+Lossless Target KB, non-distorting Crop+Zoom/Pan, Angle slider, 10-format `To Other Format` + PDF Target KB, 5 Watermark types + Delete Watermark, and 20 Filter options).
 - **src/index.css & src/tests/allTools.test.js**: Added `.no-spinners` CSS rule and expanded Vitest coverage for all new Image capabilities.
+- **src/components/CategoryWorkspace.jsx & src/components/ImageToolEditor.jsx**: Expanded nested tool popup to nearly match the first popup's size, lightened its glass & backdrop blur (`bg-black/35`, `backdrop-blur-[2px]` outer), and compacted the bottom control bar.

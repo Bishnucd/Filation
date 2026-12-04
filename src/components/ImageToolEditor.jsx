@@ -389,8 +389,8 @@ export default function ImageToolEditor({ tool, files, onResetFile }) {
         </div>
       </div>
 
-      {/* Bottom: Simplified Tool Controls */}
-      <div className="flex max-h-44 flex-wrap items-center justify-center gap-2.5 overflow-y-auto rounded-2xl border border-white/15 bg-white/5 px-4 py-3">
+      {/* Bottom: Compact Simplified Tool Controls */}
+      <div className="flex max-h-36 flex-wrap items-center justify-center gap-2 overflow-y-auto rounded-2xl border border-white/15 bg-black/25 px-3.5 py-2.5">
         {tool.id === 'img-convert' && (
           <>
             <InfoBadge text="Select any of the 10 supported output image formats." />

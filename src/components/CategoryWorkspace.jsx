@@ -321,17 +321,20 @@ export default function CategoryWorkspace({
         </div>
       </section>
 
-      {/* Second Nested Smaller Popup for the Selected Tool */}
+      {/* Second Nested Popup — almost the same size as the first popup, lighter & less blurry */}
       {selectedTool && primaryItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-6 sm:p-10 md:p-14">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-5 sm:p-7 md:p-9">
           <div
             onClick={() => setSelectedTool(null)}
-            className="absolute inset-0 bg-black/35 backdrop-blur-sm"
+            className="absolute inset-0 bg-black/15 backdrop-blur-[2px]"
           />
           <section
             ref={innerModalRef}
             aria-label={`${selectedTool.shortName} editor`}
-            className="relative z-10 flex h-full w-full max-w-5xl flex-col rounded-3xl border border-white/25 bg-neutral-950/75 p-5 text-white shadow-2xl backdrop-blur-xl md:p-7 will-change-transform"
+            className="relative z-10 flex h-full w-full flex-col rounded-3xl border border-white/25 bg-black/35 p-5 text-white shadow-2xl backdrop-blur-md md:p-7 will-change-transform"
+            style={{
+              boxShadow: '0 28px 80px -15px rgba(0,0,0,0.5), inset 0 1px 1px rgba(255,255,255,0.16)',
+            }}
           >
             <button
               type="button"

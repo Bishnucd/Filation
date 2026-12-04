@@ -151,8 +151,11 @@ describe('Fonts, Documents, Presentations, E-books & PDFs (50 tools)', () => {
   });
 });
 
-describe('Images (10 tools) across PNG/JPG/WebP/AVIF/GIF/BMP/ICO/SVG/PDF', async () => {
+describe('Images (10 tools) across all 10 formats, units, target KB & watermarks', async () => {
   const {
+    CONVERT_IMAGE_FORMATS,
+    RESIZE_UNITS,
+    unitToPixels,
     convertImage,
     resizeImage,
     compressImage,
@@ -164,7 +167,12 @@ describe('Images (10 tools) across PNG/JPG/WebP/AVIF/GIF/BMP/ICO/SVG/PDF', async
 
   const createMockImg = () => ({ naturalWidth: 200, naturalHeight: 100 });
 
-  it('converts, resizes, compresses, transforms, filters, removes BG, and exports PDF', async () => {
+  it('supports all 10 convert formats, 10 resize units, target KB, crop, rotate, watermark, filters, and PDF target KB', async () => {
+    expect(CONVERT_IMAGE_FORMATS).toHaveLength(10);
+    expect(RESIZE_UNITS).toHaveLength(10);
+    expect(unitToPixels(50, '%', 200)).toBe(100);
+    expect(unitToPixels(1, 'in', 200)).toBe(96);
+
     const originalDocument = globalThis.document;
     globalThis.document = {
       createElement: (tag) => {
@@ -180,6 +188,8 @@ describe('Images (10 tools) across PNG/JPG/WebP/AVIF/GIF/BMP/ICO/SVG/PDF', async
           rotate: () => {},
           scale: () => {},
           fillText: () => {},
+          save: () => {},
+          restore: () => {},
           getImageData: () => ({ data: new Uint8ClampedArray(16) }),
           putImageData: () => {},
         };
@@ -195,32 +205,35 @@ describe('Images (10 tools) across PNG/JPG/WebP/AVIF/GIF/BMP/ICO/SVG/PDF', async
 
     try {
       const img = createMockImg();
-      for (const mime of ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif', 'image/bmp', 'image/x-icon', 'image/svg+xml']) {
-        const res = await convertImage(img, { mimeType: mime });
+      for (const fmt of CONVERT_IMAGE_FORMATS) {
+        const res = await convertImage(img, { mimeType: fmt.mime, extOverride: fmt.ext });
         expect(res.blob).toBeTruthy();
-        expect(res.ext).toBeTruthy();
+        expect(res.ext).toBe(fmt.ext);
       }
 
       const resized = await resizeImage(img, { width: 80, height: 40 });
       expect(resized.width).toBe(80);
       expect(resized.height).toBe(40);
 
+      const targetResized = await resizeImage(img, { targetKb: 50 });
+      expect(targetResized.blob).toBeTruthy();
+
       const lossy = await compressImage(img, { targetKb: 15, mode: 'lossy' });
       expect(lossy.ext).toBe('jpg');
-      const lossless = await compressImage(img, { mode: 'lossless' });
+      const lossless = await compressImage(img, { targetKb: 15, mode: 'lossless' });
       expect(lossless.ext).toBe('png');
 
       const rotated = await transformImage(img, { rotateDeg: 90, flipH: true });
       expect(rotated.width).toBe(100);
       expect(rotated.height).toBe(200);
 
-      const cropped = await filterOrWatermarkImage(img, { cropRatio: '1:1', watermarkText: 'Filation' });
+      const cropped = await filterOrWatermarkImage(img, { cropRatio: '1:1', innerZoom: 1.2, watermarkType: 'tiled', watermarkText: 'Filation' });
       expect(cropped.width).toBe(100);
 
       const bgRemoved = await removeBackgroundSimple(img);
       expect(bgRemoved.ext).toBe('png');
 
-      const pdf = await imageToPdf(img);
+      const pdf = await imageToPdf(img, 100);
       expect(pdf.ext).toBe('pdf');
       expect(await pdf.blob.text()).toContain('%PDF-1.4');
     } finally {

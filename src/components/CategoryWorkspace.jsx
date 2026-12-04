@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
-import { ArrowLeft, Info, Link2, Plus, Trash2, Upload, X } from 'lucide-react';
+import { Check, Info, Plus, Trash2, Upload, X } from 'lucide-react';
 import CategoryLogo from './CategoryLogo';
 import ImageToolEditor from './ImageToolEditor';
 import UniversalToolEditor from './UniversalToolEditor';
@@ -14,18 +14,18 @@ export default function CategoryWorkspace({
 }) {
   const backdropRef = useRef(null);
   const panelRef = useRef(null);
+  const innerModalRef = useRef(null);
   const fileInputRef = useRef(null);
   const isClosingRef = useRef(false);
 
-  const [selectedFileId, setSelectedFileId] = useState(
-    () => safeFiles[0]?.id ?? null
+  const [selectedIds, setSelectedIds] = useState(() =>
+    safeFiles[0] ? [safeFiles[0].id] : []
   );
   const [selectedTool, setSelectedTool] = useState(null);
   const [showAddInput, setShowAddInput] = useState(safeFiles.length === 0);
-  const [urlInput, setUrlInput] = useState('');
-  const [urlError, setUrlError] = useState('');
 
-  const activeFileItem = safeFiles.find((item) => item.id === selectedFileId) || null;
+  const selectedItems = safeFiles.filter((item) => selectedIds.includes(item.id));
+  const primaryItem = selectedItems[0] || null;
 
   useEffect(() => {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -41,7 +41,10 @@ export default function CategoryWorkspace({
     });
 
     const handleEscape = (e) => {
-      if (e.key === 'Escape') handleClose();
+      if (e.key === 'Escape') {
+        if (selectedTool) setSelectedTool(null);
+        else handleClose();
+      }
     };
     window.addEventListener('keydown', handleEscape);
 
@@ -50,7 +53,17 @@ export default function CategoryWorkspace({
       ctx.revert();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [selectedTool]);
+
+  useEffect(() => {
+    if (!selectedTool || !innerModalRef.current) return;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    gsap.fromTo(
+      innerModalRef.current,
+      { scale: 0.65, opacity: 0 },
+      { scale: 1, opacity: 1, duration: reduced ? 0.1 : 0.3, ease: 'power3.out' }
+    );
+  }, [selectedTool]);
 
   useEffect(() => {
     const handlePaste = (e) => {
@@ -62,7 +75,7 @@ export default function CategoryWorkspace({
           const file = item.getAsFile();
           if (file) {
             const addedId = onAddFile(file);
-            setSelectedFileId(addedId);
+            setSelectedIds((prev) => [...prev, addedId]);
             setShowAddInput(false);
             break;
           }
@@ -93,39 +106,22 @@ export default function CategoryWorkspace({
 
   const handleFilesSelected = (fileList) => {
     if (!fileList?.length) return;
-    let lastId = null;
-    Array.from(fileList).forEach((file) => {
-      lastId = onAddFile(file);
-    });
-    if (lastId) {
-      setSelectedFileId(lastId);
+    const newIds = Array.from(fileList).map((file) => onAddFile(file));
+    if (newIds.length) {
+      setSelectedIds((prev) => [...prev, ...newIds]);
       setShowAddInput(false);
     }
   };
 
-  const handleDrop = (e) => {
-    e.preventDefault();
-    handleFilesSelected(e.dataTransfer.files);
-  };
-
-  const handleUrlImport = async (e) => {
-    e.preventDefault();
-    setUrlError('');
-    const trimmed = urlInput.trim();
-    if (!trimmed) return;
-    try {
-      const res = await fetch(trimmed);
-      if (!res.ok) throw new Error('Fetch failed');
-      const blob = await res.blob();
-      const name = trimmed.split('/').pop()?.split('?')[0] || 'imported-image.png';
-      const file = new File([blob], name, { type: blob.type || 'image/png' });
-      const addedId = onAddFile(file);
-      setSelectedFileId(addedId);
-      setUrlInput('');
-      setShowAddInput(false);
-    } catch {
-      setUrlError('Unable to fetch URL (CORS or invalid link).');
-    }
+  const toggleFileSelection = (id) => {
+    setShowAddInput(false);
+    setSelectedIds((prev) =>
+      prev.includes(id)
+        ? prev.length > 1
+          ? prev.filter((item) => item !== id)
+          : prev
+        : [...prev, id]
+    );
   };
 
   return (
@@ -137,7 +133,7 @@ export default function CategoryWorkspace({
         className="absolute inset-0 bg-black/15 backdrop-blur-[5px]"
       />
 
-      {/* Zoomed-in Category Box */}
+      {/* Outer Zoomed-In Category Popup */}
       <section
         ref={panelRef}
         aria-label={`${category.title} workspace`}
@@ -158,44 +154,31 @@ export default function CategoryWorkspace({
 
         {/* Top Bar */}
         <div className="flex items-center gap-3 border-b border-white/10 px-5 py-3.5 pr-14 md:px-7">
-          {selectedTool && (
-            <button
-              type="button"
-              onClick={() => setSelectedTool(null)}
-              aria-label="Back to tools"
-              className="p-1 text-white/75 transition-colors hover:text-white"
-            >
-              <ArrowLeft className="h-5 w-5" />
-            </button>
-          )}
           <div className="scale-75 origin-left">
             <CategoryLogo color={category.color} />
           </div>
           <h2 className="text-xl font-bold tracking-tight md:text-2xl">
-            {selectedTool ? selectedTool.shortName : category.title}
+            {category.title}
           </h2>
         </div>
 
-        {/* Safe Space Strip (shown whenever files exist and not inside an active editor) */}
-        {safeFiles.length > 0 && !selectedTool && (
+        {/* Safe Space Strip (Multi-select enabled) */}
+        {safeFiles.length > 0 && (
           <div className="flex items-center gap-3 overflow-x-auto border-b border-white/10 bg-black/20 px-5 py-3 md:px-7">
             <span className="shrink-0 text-xs font-semibold uppercase tracking-wider text-white/50">
               Safe Space
             </span>
             {safeFiles.map((item) => {
-              const isSelected = item.id === selectedFileId && !showAddInput;
+              const isSelected = selectedIds.includes(item.id) && !showAddInput;
               return (
                 <div key={item.id} className="group/safe relative shrink-0">
                   <button
                     type="button"
-                    onClick={() => {
-                      setSelectedFileId(item.id);
-                      setShowAddInput(false);
-                    }}
-                    className={`flex h-12 w-12 items-center justify-center overflow-hidden rounded-xl border transition-all ${
+                    onClick={() => toggleFileSelection(item.id)}
+                    className={`relative flex h-12 w-12 items-center justify-center overflow-hidden rounded-xl border transition-all ${
                       isSelected
                         ? 'scale-105 border-white ring-2 ring-white/40'
-                        : 'border-white/20 opacity-75 hover:opacity-100'
+                        : 'border-white/20 opacity-65 hover:opacity-100'
                     }`}
                     title={item.file.name}
                   >
@@ -204,17 +187,24 @@ export default function CategoryWorkspace({
                     ) : (
                       <span className="truncate px-1 text-[10px] text-white/80">{item.file.name}</span>
                     )}
+                    {isSelected && (
+                      <span className="absolute bottom-0.5 right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-white text-black">
+                        <Check className="h-2.5 w-2.5" />
+                      </span>
+                    )}
                   </button>
                   <button
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       onRemoveFile(item.id);
-                      if (selectedFileId === item.id) {
+                      setSelectedIds((prev) => {
+                        const next = prev.filter((id) => id !== item.id);
                         const remaining = safeFiles.filter((f) => f.id !== item.id);
-                        setSelectedFileId(remaining[0]?.id ?? null);
+                        if (next.length === 0 && remaining[0]) return [remaining[0].id];
                         if (remaining.length === 0) setShowAddInput(true);
-                      }
+                        return next;
+                      });
                     }}
                     aria-label={`Remove ${item.file.name}`}
                     className="absolute -right-1.5 -top-1.5 hidden h-5 w-5 items-center justify-center rounded-full bg-black/80 text-white/80 hover:text-white group-hover/safe:flex"
@@ -238,24 +228,43 @@ export default function CategoryWorkspace({
             >
               <Plus className="h-5 w-5" />
             </button>
+
+            {safeFiles.length > 1 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setShowAddInput(false);
+                  setSelectedIds(
+                    selectedIds.length === safeFiles.length
+                      ? [safeFiles[0].id]
+                      : safeFiles.map((f) => f.id)
+                  );
+                }}
+                className="ml-auto shrink-0 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-[11px] font-medium text-white/75 hover:bg-white/15 hover:text-white"
+              >
+                {selectedIds.length === safeFiles.length ? 'Deselect All' : 'Select All'}
+              </button>
+            )}
           </div>
         )}
 
         {/* Body */}
         <div className="flex-1 overflow-visible p-5 md:p-7">
-          {/* View 1: Upload / Drop / Paste / URL Input */}
-          {(showAddInput || !activeFileItem) && !selectedTool ? (
-            <div className="mx-auto flex h-full max-w-2xl flex-col items-center justify-center gap-5">
+          {showAddInput || !primaryItem ? (
+            <div className="mx-auto flex h-full max-w-2xl flex-col items-center justify-center">
               <div
                 onDragOver={(e) => e.preventDefault()}
-                onDrop={handleDrop}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  handleFilesSelected(e.dataTransfer.files);
+                }}
                 onClick={() => fileInputRef.current?.click()}
                 role="button"
                 tabIndex={0}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') fileInputRef.current?.click();
                 }}
-                className="flex w-full cursor-pointer flex-col items-center justify-center rounded-3xl border-2 border-dashed border-white/25 bg-white/5 p-10 text-center transition-colors hover:border-white/50 hover:bg-white/10"
+                className="flex w-full cursor-pointer flex-col items-center justify-center rounded-3xl border-2 border-dashed border-white/25 bg-white/5 p-12 text-center transition-colors hover:border-white/50 hover:bg-white/10"
               >
                 <input
                   ref={fileInputRef}
@@ -270,29 +279,8 @@ export default function CategoryWorkspace({
                   Upload, Drag &amp; Drop, or Paste (Ctrl+V)
                 </p>
               </div>
-
-              <form onSubmit={handleUrlImport} className="flex w-full gap-2">
-                <div className="flex flex-1 items-center rounded-xl border border-white/20 bg-white/5 px-3.5 py-2">
-                  <Link2 className="mr-2.5 h-4 w-4 shrink-0 text-white/50" />
-                  <input
-                    type="url"
-                    value={urlInput}
-                    onChange={(e) => setUrlInput(e.target.value)}
-                    placeholder="Or paste a direct file URL..."
-                    className="w-full bg-transparent text-xs text-white placeholder-white/40 outline-none"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  className="rounded-xl bg-white/15 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-white/25"
-                >
-                  Load
-                </button>
-              </form>
-              {urlError && <p className="text-xs text-red-300">{urlError}</p>}
             </div>
-          ) : !selectedTool ? (
-            /* View 2: 10 Heading-Only Tool Cards for the selected Safe Space file */
+          ) : (
             <div className="grid h-full grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
               {category.tools.map((tool) => (
                 <div
@@ -323,20 +311,46 @@ export default function CategoryWorkspace({
                     </div>
                   </div>
 
-                  {/* Heading Only */}
                   <h3 className="text-base font-semibold tracking-tight text-white md:text-lg">
                     {tool.shortName}
                   </h3>
                 </div>
               ))}
             </div>
-          ) : (
-            /* View 3: Active Tool Editor */
-            <div className="mx-auto flex h-full max-w-4xl flex-col">
-              {category.id === 'images' && activeFileItem ? (
+          )}
+        </div>
+      </section>
+
+      {/* Second Nested Smaller Popup for the Selected Tool */}
+      {selectedTool && primaryItem && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-6 sm:p-10 md:p-14">
+          <div
+            onClick={() => setSelectedTool(null)}
+            className="absolute inset-0 bg-black/35 backdrop-blur-sm"
+          />
+          <section
+            ref={innerModalRef}
+            aria-label={`${selectedTool.shortName} editor`}
+            className="relative z-10 flex h-full w-full max-w-5xl flex-col rounded-3xl border border-white/25 bg-neutral-950/75 p-5 text-white shadow-2xl backdrop-blur-xl md:p-7 will-change-transform"
+          >
+            <button
+              type="button"
+              onClick={() => setSelectedTool(null)}
+              aria-label="Close tool editor"
+              className="absolute right-4 top-4 z-30 p-1 text-white/75 transition-colors hover:text-white focus:outline-none"
+            >
+              <X className="h-5 w-5" />
+            </button>
+
+            <h3 className="mb-4 pr-10 text-lg font-bold tracking-tight md:text-xl">
+              {selectedTool.shortName}
+            </h3>
+
+            <div className="flex-1 overflow-hidden">
+              {category.id === 'images' ? (
                 <ImageToolEditor
                   tool={selectedTool}
-                  file={activeFileItem.file}
+                  files={selectedItems.map((i) => i.file)}
                   onResetFile={() => {
                     setSelectedTool(null);
                     setShowAddInput(true);
@@ -346,7 +360,7 @@ export default function CategoryWorkspace({
                 <UniversalToolEditor
                   category={category}
                   tool={selectedTool}
-                  file={activeFileItem.file}
+                  file={primaryItem.file}
                   onResetFile={() => {
                     setSelectedTool(null);
                     setShowAddInput(true);
@@ -354,9 +368,9 @@ export default function CategoryWorkspace({
                 />
               )}
             </div>
-          )}
+          </section>
         </div>
-      </section>
+      )}
     </div>
   );
 }

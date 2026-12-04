@@ -63,3 +63,16 @@
   - Expanded `src/utils/textDataProcessor.js` & `src/components/UniversalToolEditor.jsx` to support multi-format conversions across Data (`XML`, `YAML`, `TOML`, `CSV`, `JSON`), Text (`TXT`, `MD`, `RTF`, `LOG`, `HTML`), Fonts (`WOFF2`, `WOFF`, `TTF`, `OTF`, `EOT`), E-books (`EPUB`, `MOBI`, `AZW3`, `FB2`, `PDF`), Presentations (`PPTX`, `PPT`, `ODP`, `KEY`, `PDF`), Documents (`DOCX`, `DOC`, `ODT`, `RTF`, `TXT`, `PDF`), and Spreadsheets (`CSV`, `TSV`, `XLSX`, `ODS`, `JSON`).
   - Installed `vitest@^2.1.8`, configured `vite.config.ts`, and added `src/tests/allTools.test.js` testing all 100 tools and format conversions.
   - Verified `npm test` (10/10 passed), `npm run lint` (0 errors, 0 warnings), and `npm run build` (exit 0).
+- 2026-12-04 (Images Suite Overhaul & Nested Tool Popup):
+  - Removed direct URL input from `CategoryWorkspace.jsx` (Upload, Drag & Drop, and Paste `Ctrl+V` only), added multi-select + Select All in Safe Space, and made each selected tool open in a second smaller nested popup (`z-50`).
+  - Upgraded all 10 Image tools in `src/utils/imageProcessor.js`, `src/components/ImageToolEditor.jsx`, and `src/components/ManualBgCanvas.jsx`:
+    - `Convert`: 10 formats (`JPEG`, `PNG`, `WebP`, `GIF`, `SVG`, `AVIF`, `BMP`, `TIFF`, `ICO`, `HEIC`) + batch download.
+    - `Resize`: removed spinner arrows (`no-spinners`), added 10-unit dropdown (`px, cm, mm, in, pt, pc, %, em, rem, vw`) + `OR` Target KB auto-resize.
+    - `Compress`: Target KB support for both `Lossy` and `Lossless`.
+    - `Crop`: `1:1`, `16:9`, `4:3`, `Free`, `Custom` ratio + non-distorting inner Zoom/Pan X/Pan Y.
+    - `Rotate & Flip`: continuous `-180°..+180°` angle slider visible by default + `90°`, `Flip H`, `Flip V`.
+    - `Remove BG`: `Manual` dropdown (`Erase` / `Restore`), `Brush`, `Zoom`, `Auto`, and `Undo`.
+    - `To Format` (`To Other Format`): 10-format export dropdown (`PDF`, `Word`, `HTML`, `SVG`, `Text`, `Base64`, `JSON`, `Markdown`, `CSV`, `ICO`) with Target KB for PDF.
+    - `Watermark`: 5 watermark layout types + `Delete Watermark` toggle.
+    - `Filters`: 9 sliders + 10 one-click presets + Reset (20 options).
+  - Verified `npm test` (10/10 passed), `npm run lint` (0 errors, 0 warnings), and `npm run build` (exit 0).

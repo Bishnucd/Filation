@@ -24,7 +24,7 @@ export const categories = [
       { id: 'img-crop', shortName: 'Crop', name: 'Image Cropper', description: 'Crop freely or to locked aspect ratios (1:1, 16:9, 4:3).' },
       { id: 'img-rotate', shortName: 'Rotate & Flip', name: 'Rotate & Flip', description: 'Rotate 90°/180°/custom angles and mirror horizontally or vertically.' },
       { id: 'img-bg-remove', shortName: 'Remove BG', name: 'Background Remover', description: 'Remove or replace backgrounds with clean transparency.' },
-      { id: 'img-to-pdf', shortName: 'To PDF', name: 'Image to PDF', description: 'Combine one or more images into a single PDF document.' },
+      { id: 'img-to-pdf', shortName: 'To Format', name: 'To Other Format', description: 'Export images to PDF, Word, HTML, SVG, Base64, and more with target size control.' },
       { id: 'img-watermark', shortName: 'Watermark', name: 'Watermark Adder', description: 'Stamp custom text or logo watermarks with opacity control.' },
       { id: 'img-filters', shortName: 'Filters', name: 'Color & Filter Editor', description: 'Adjust brightness, contrast, saturation, grayscale, or sepia.' },
       { id: 'img-exif', shortName: 'Strip EXIF', name: 'EXIF Metadata Remover', description: 'Strip GPS location, camera info, and hidden metadata.' },

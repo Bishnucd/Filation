@@ -59,3 +59,7 @@
 - **src/utils/imageProcessor.js & src/components/ImageToolEditor.jsx**: Expanded `img-convert` to 8 formats (`JPG`, `PNG`, `WebP`, `AVIF`, `GIF`, `BMP`, `ICO`, `SVG`) with real ICO/SVG binary/markup generation.
 - **src/utils/textDataProcessor.js & src/components/UniversalToolEditor.jsx**: Expanded `data-convert` (`XML`, `YAML`, `TOML`, `CSV`, `JSON`) and added multi-format target selectors across Text, Fonts, E-books, Presentations, Documents, and Spreadsheets.
 - **vite.config.ts, package.json & src/tests/allTools.test.js**: Added Vitest v2 (`npm test`) and verified all 100 tools across all categories and formats.
+- **src/components/CategoryWorkspace.jsx**: Removed URL input, added Safe Space multi-select + Select All, and rendered tool editors inside a second smaller nested popup (`z-50`).
+- **src/components/ManualBgCanvas.jsx**: Added interactive canvas for `Remove BG` with Manual `Erase`/`Restore` dropdown, Brush size, Zoom (`1x`–`3.5x`), and Undo.
+- **src/utils/imageProcessor.js & src/components/ImageToolEditor.jsx**: Upgraded all 10 Image tools (10 Convert formats, 10 Resize units + OR Target KB without spinner arrows, Lossy+Lossless Target KB, non-distorting Crop+Zoom/Pan, Angle slider, 10-format `To Other Format` + PDF Target KB, 5 Watermark types + Delete Watermark, and 20 Filter options).
+- **src/index.css & src/tests/allTools.test.js**: Added `.no-spinners` CSS rule and expanded Vitest coverage for all new Image capabilities.

@@ -17,15 +17,38 @@ export default function CategoryWorkspace({
   const innerModalRef = useRef(null);
   const fileInputRef = useRef(null);
   const isClosingRef = useRef(false);
+  const isClosingToolRef = useRef(false);
 
   const [selectedIds, setSelectedIds] = useState(() =>
     safeFiles[0] ? [safeFiles[0].id] : []
   );
   const [selectedTool, setSelectedTool] = useState(null);
+  const selectedToolRef = useRef(null);
+  selectedToolRef.current = selectedTool;
   const [showAddInput, setShowAddInput] = useState(safeFiles.length === 0);
 
   const selectedItems = safeFiles.filter((item) => selectedIds.includes(item.id));
   const primaryItem = selectedItems[0] || null;
+
+  const handleCloseTool = () => {
+    if (isClosingToolRef.current || !innerModalRef.current) {
+      setSelectedTool(null);
+      return;
+    }
+    isClosingToolRef.current = true;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    gsap.to(innerModalRef.current, {
+      scale: 0.45,
+      opacity: 0,
+      borderRadius: '2.5rem',
+      duration: reduced ? 0.1 : 0.28,
+      ease: 'power3.in',
+      onComplete: () => {
+        isClosingToolRef.current = false;
+        setSelectedTool(null);
+      },
+    });
+  };
 
   useEffect(() => {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -42,7 +65,7 @@ export default function CategoryWorkspace({
 
     const handleEscape = (e) => {
       if (e.key === 'Escape') {
-        if (selectedTool) setSelectedTool(null);
+        if (selectedToolRef.current) handleCloseTool();
         else handleClose();
       }
     };
@@ -53,15 +76,16 @@ export default function CategoryWorkspace({
       ctx.revert();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedTool]);
+  }, []);
 
   useEffect(() => {
     if (!selectedTool || !innerModalRef.current) return;
+    isClosingToolRef.current = false;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     gsap.fromTo(
       innerModalRef.current,
-      { scale: 0.65, opacity: 0 },
-      { scale: 1, opacity: 1, duration: reduced ? 0.1 : 0.3, ease: 'power3.out' }
+      { scale: 0.45, opacity: 0, borderRadius: '2.5rem' },
+      { scale: 1, opacity: 1, borderRadius: '1.5rem', duration: reduced ? 0.1 : 0.34, ease: 'power3.out' }
     );
   }, [selectedTool]);
 
@@ -321,24 +345,24 @@ export default function CategoryWorkspace({
         </div>
       </section>
 
-      {/* Second Nested Popup — almost the same size as the first popup, lighter & less blurry */}
+      {/* Second Nested Popup — exact same inset step from 1st popup as 1st popup has from screen edges, zero extra background dimming */}
       {selectedTool && primaryItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-5 sm:p-7 md:p-9">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-5 sm:p-8 md:p-10">
           <div
-            onClick={() => setSelectedTool(null)}
-            className="absolute inset-0 bg-black/15 backdrop-blur-[2px]"
+            onClick={handleCloseTool}
+            className="absolute inset-0 bg-transparent"
           />
           <section
             ref={innerModalRef}
             aria-label={`${selectedTool.shortName} editor`}
-            className="relative z-10 flex h-full w-full flex-col rounded-3xl border border-white/25 bg-black/35 p-5 text-white shadow-2xl backdrop-blur-md md:p-7 will-change-transform"
+            className="relative z-10 flex h-full w-full flex-col border border-white/20 bg-black/30 p-5 text-white shadow-2xl backdrop-blur-md md:p-7 will-change-transform"
             style={{
-              boxShadow: '0 28px 80px -15px rgba(0,0,0,0.5), inset 0 1px 1px rgba(255,255,255,0.16)',
+              boxShadow: '0 28px 80px -15px rgba(0,0,0,0.55), inset 0 1px 1px rgba(255,255,255,0.14)',
             }}
           >
             <button
               type="button"
-              onClick={() => setSelectedTool(null)}
+              onClick={handleCloseTool}
               aria-label="Close tool editor"
               className="absolute right-4 top-4 z-30 p-1 text-white/75 transition-colors hover:text-white focus:outline-none"
             >

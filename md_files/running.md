@@ -80,3 +80,7 @@
   - Adjusted nested tool popup in `CategoryWorkspace.jsx` (`p-5 sm:p-7 md:p-9`, full width, `bg-black/35 backdrop-blur-md`) with a lighter, less blurry backdrop (`bg-black/15 backdrop-blur-[2px]`) so it's nearly the same size as the first popup and keeps the background clearly visible.
   - Compacted bottom tool controls in `ImageToolEditor.jsx` (`max-h-36`, tighter padding/gaps).
   - Verified `npm test` (10/10 passed), `npm run lint` (0 errors, 0 warnings), and `npm run build` (exit 0).
+- 2026-12-04 (Nested Popup Symmetry & 1st-Popup Isolation):
+  - Fixed `CategoryWorkspace.jsx` so opening/closing the 2nd popup never re-triggers the 1st popup's GSAP zoom animation (mount-only `useEffect`).
+  - Matched the 2nd popup's inset distance from the 1st popup (`p-5 sm:p-8 md:p-10`) to the 1st popup's distance from screen edges (`p-2.5 sm:p-4 md:p-5`), removed extra background dimming (`bg-transparent` outer), and added smooth GSAP zoom-out (`handleCloseTool`) matching the 1st popup.
+  - Verified `npm test` (10/10 passed), `npm run lint` (0 errors, 0 warnings), and `npm run build` (exit 0).

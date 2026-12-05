@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Download, Info, RotateCcw, Trash2 } from 'lucide-react';
 import {
   CONVERT_IMAGE_FORMATS,
@@ -58,10 +58,10 @@ function InfoBadge({ text }) {
 }
 
 export default function ImageToolEditor({ tool, files, onResetFile }) {
-  const primaryFile = files[0];
-  const [sourceInfo, setSourceInfo] = useState(null);
-  const [outputInfo, setOutputInfo] = useState(null);
+  const [sources, setSources] = useState([]);
+  const [outputs, setOutputs] = useState({});
   const [isProcessing, setIsProcessing] = useState(false);
+  const outputsRef = useRef({});
 
   // 1. Convert
   const [targetFormat, setTargetFormat] = useState(CONVERT_IMAGE_FORMATS[0]);
@@ -72,10 +72,10 @@ export default function ImageToolEditor({ tool, files, onResetFile }) {
   const [resizeW, setResizeW] = useState('');
   const [resizeH, setResizeH] = useState('');
   const [resizeTargetKb, setResizeTargetKb] = useState('');
-  // 3. Compress (Lossy + Lossless both support targetKb)
+  // 3. Compress
   const [compressMode, setCompressMode] = useState('lossy');
   const [targetKb, setTargetKb] = useState('50');
-  // 4. Crop + Inner image frame
+  // 4. Crop
   const [cropRatio, setCropRatio] = useState('1:1');
   const [customW, setCustomW] = useState('16');
   const [customH, setCustomH] = useState('10');
@@ -86,7 +86,7 @@ export default function ImageToolEditor({ tool, files, onResetFile }) {
   const [rotateDeg, setRotateDeg] = useState(0);
   const [flipH, setFlipH] = useState(false);
   const [flipV, setFlipV] = useState(false);
-  // 6. Remove BG (Manual Erase / Restore + Zoom)
+  // 6. Remove BG
   const [manualMode, setManualMode] = useState('erase');
   const [brushSize, setBrushSize] = useState(25);
   const [bgZoom, setBgZoom] = useState(1);
@@ -99,7 +99,7 @@ export default function ImageToolEditor({ tool, files, onResetFile }) {
   const [watermarkType, setWatermarkType] = useState('corner');
   const [watermarkText, setWatermarkText] = useState('Filation');
   const [removeWatermark, setRemoveWatermark] = useState(false);
-  // 9. Filters (20+ options)
+  // 9. Filters
   const [brightness, setBrightness] = useState(100);
   const [contrast, setContrast] = useState(100);
   const [saturate, setSaturate] = useState(100);
@@ -110,37 +110,58 @@ export default function ImageToolEditor({ tool, files, onResetFile }) {
   const [blur, setBlur] = useState(0);
   const [opacity, setOpacity] = useState(100);
 
+  // Load all selected files
   useEffect(() => {
-    if (!primaryFile) return undefined;
     let active = true;
-    let loadedUrl = null;
+    const loadedUrls = [];
 
-    loadImageFromFile(primaryFile)
-      .then(({ img, url }) => {
-        loadedUrl = url;
-        if (!active) {
-          URL.revokeObjectURL(url);
-          return;
+    Promise.all(
+      files.map(async (file, idx) => {
+        try {
+          const { img, url } = await loadImageFromFile(file);
+          loadedUrls.push(url);
+          return {
+            key: `${file.name}-${file.size}-${idx}`,
+            file,
+            img,
+            url,
+            width: img.naturalWidth,
+            height: img.naturalHeight,
+            sizeKb: (file.size / 1024).toFixed(1),
+          };
+        } catch {
+          return null;
         }
-        setSourceInfo({
-          img,
-          url,
-          width: img.naturalWidth,
-          height: img.naturalHeight,
-          sizeKb: (primaryFile.size / 1024).toFixed(1),
-        });
-        setResizeW(String(Math.round(img.naturalWidth * 0.5)));
-        setResizeH(String(Math.round(img.naturalHeight * 0.5)));
       })
-      .catch(() => {});
+    ).then((items) => {
+      if (!active) {
+        loadedUrls.forEach((u) => URL.revokeObjectURL(u));
+        return;
+      }
+      const valid = items.filter(Boolean);
+      setSources(valid);
+      if (valid[0]) {
+        setResizeW(String(Math.round(valid[0].width * 0.5)));
+        setResizeH(String(Math.round(valid[0].height * 0.5)));
+      }
+    });
 
     return () => {
       active = false;
-      if (loadedUrl) URL.revokeObjectURL(loadedUrl);
+      loadedUrls.forEach((u) => URL.revokeObjectURL(u));
     };
-  }, [primaryFile]);
+  }, [files]);
 
-  const runToolForImage = async (img) => {
+  // Revoke output URLs on unmount
+  useEffect(() => {
+    return () => {
+      Object.values(outputsRef.current).forEach((o) => {
+        if (o?.url) URL.revokeObjectURL(o.url);
+      });
+    };
+  }, []);
+
+  const runToolForImage = async (img, fileName) => {
     if (tool.id === 'img-convert') {
       const targetKb = convertSizePreset === 'custom' ? convertCustomKb : convertSizePreset;
       return convertImage(img, { mimeType: targetFormat.mime, extOverride: targetFormat.ext, targetKb });
@@ -177,53 +198,62 @@ export default function ImageToolEditor({ tool, files, onResetFile }) {
       const fmtObj = OTHER_EXPORT_FORMATS.find((f) => f.id === otherFormat) || OTHER_EXPORT_FORMATS[0];
       let content = dataUrl;
       if (otherFormat === 'html' || otherFormat === 'docx') {
-        content = `<!DOCTYPE html><html><body><img src="${dataUrl}" alt="${primaryFile.name}" /></body></html>`;
+        content = `<!DOCTYPE html><html><body><img src="${dataUrl}" alt="${fileName}" /></body></html>`;
       } else if (otherFormat === 'md') {
-        content = `![${primaryFile.name}](${dataUrl})`;
+        content = `![${fileName}](${dataUrl})`;
       } else if (otherFormat === 'json') {
-        content = JSON.stringify({ file: primaryFile.name, width: img.naturalWidth, height: img.naturalHeight, dataUrl }, null, 2);
+        content = JSON.stringify({ file: fileName, width: img.naturalWidth, height: img.naturalHeight, dataUrl }, null, 2);
       } else if (otherFormat === 'csv') {
-        content = `file,width,height\n"${primaryFile.name}",${img.naturalWidth},${img.naturalHeight}`;
+        content = `file,width,height\n"${fileName}",${img.naturalWidth},${img.naturalHeight}`;
       }
       return { blob: new Blob([content], { type: 'text/plain' }), width: img.naturalWidth, height: img.naturalHeight, ext: fmtObj.ext };
     }
-    // img-exif: strip all metadata via clean canvas re-encode
     return convertImage(img, { mimeType: 'image/png', extOverride: 'png' });
   };
 
   useEffect(() => {
-    if (!sourceInfo?.img || tool.id === 'img-bg-remove') return;
+    if (!sources.length || tool.id === 'img-bg-remove') return;
     let cancelled = false;
 
-    const run = async () => {
+    const runAll = async () => {
       setIsProcessing(true);
       try {
-        const res = await runToolForImage(sourceInfo.img);
-        if (cancelled || !res?.blob) return;
-        const outUrl = URL.createObjectURL(res.blob);
-        setOutputInfo((prev) => {
-          if (prev?.url) URL.revokeObjectURL(prev.url);
-          return {
-            url: outUrl,
-            blob: res.blob,
-            width: res.width,
-            height: res.height,
-            sizeKb: (res.blob.size / 1024).toFixed(1),
-            ext: res.ext,
-          };
+        const nextMap = {};
+        for (const src of sources) {
+          const res = await runToolForImage(src.img, src.file.name);
+          if (cancelled) return;
+          if (res?.blob) {
+            nextMap[src.key] = {
+              url: URL.createObjectURL(res.blob),
+              blob: res.blob,
+              width: res.width,
+              height: res.height,
+              sizeKb: (res.blob.size / 1024).toFixed(1),
+              ext: res.ext,
+            };
+          }
+        }
+        if (cancelled) {
+          Object.values(nextMap).forEach((o) => URL.revokeObjectURL(o.url));
+          return;
+        }
+        Object.values(outputsRef.current).forEach((o) => {
+          if (o?.url) URL.revokeObjectURL(o.url);
         });
+        outputsRef.current = nextMap;
+        setOutputs(nextMap);
       } finally {
         if (!cancelled) setIsProcessing(false);
       }
     };
 
-    run();
+    runAll();
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
-    sourceInfo,
+    sources,
     tool.id,
     targetFormat,
     convertSizePreset,
@@ -259,36 +289,20 @@ export default function ImageToolEditor({ tool, files, onResetFile }) {
     opacity,
   ]);
 
-  const handleDownload = async () => {
-    if (!outputInfo?.url) return;
-    if (files.length <= 1 || tool.id === 'img-bg-remove') {
-      const base = primaryFile.name.replace(/\.[^.]+$/, '');
-      const a = document.createElement('a');
-      a.href = outputInfo.url;
-      a.download = `${base}-${tool.shortName.toLowerCase().replace(/\s+/g, '-')}.${outputInfo.ext}`;
-      a.click();
-      return;
-    }
+  const downloadOne = (src, out) => {
+    if (!out?.url) return;
+    const base = src.file.name.replace(/\.[^.]+$/, '');
+    const a = document.createElement('a');
+    a.href = out.url;
+    a.download = `${base}-${tool.shortName.toLowerCase().replace(/\s+/g, '-')}.${out.ext}`;
+    a.click();
+  };
 
-    // Batch process all selected files
-    for (const f of files) {
-      try {
-        const { img, url } = await loadImageFromFile(f);
-        const res = await runToolForImage(img);
-        URL.revokeObjectURL(url);
-        if (res?.blob) {
-          const outUrl = URL.createObjectURL(res.blob);
-          const base = f.name.replace(/\.[^.]+$/, '');
-          const a = document.createElement('a');
-          a.href = outUrl;
-          a.download = `${base}-${tool.shortName.toLowerCase().replace(/\s+/g, '-')}.${res.ext}`;
-          a.click();
-          setTimeout(() => URL.revokeObjectURL(outUrl), 1000);
-        }
-      } catch {
-        // skip unreadable file
-      }
-    }
+  const handleDownloadAll = () => {
+    sources.forEach((src) => {
+      const out = outputs[src.key];
+      if (out) downloadOne(src, out);
+    });
   };
 
   const applyPreset = (p) => {
@@ -302,8 +316,10 @@ export default function ImageToolEditor({ tool, files, onResetFile }) {
     setBlur(p.bl);
   };
 
+  const readyCount = Object.keys(outputs).length;
+
   return (
-    <div className="flex h-full flex-col justify-between gap-4">
+    <div className="flex h-full flex-col justify-between gap-3">
       {/* Top Action Bar */}
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
@@ -314,84 +330,108 @@ export default function ImageToolEditor({ tool, files, onResetFile }) {
           >
             Change File
           </button>
-          {files.length > 1 && (
+          {sources.length > 1 && (
             <span className="rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-white">
-              {files.length} selected
+              {sources.length} images selected
             </span>
           )}
         </div>
 
         <button
           type="button"
-          onClick={handleDownload}
-          disabled={!outputInfo || isProcessing}
+          onClick={handleDownloadAll}
+          disabled={readyCount === 0 || isProcessing}
           className="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-1.5 text-xs font-semibold text-black transition-opacity hover:opacity-90 disabled:opacity-40"
         >
           <Download className="h-3.5 w-3.5" />
-          {files.length > 1 ? `Download All (${files.length})` : 'Download'}
+          {sources.length > 1 ? `Download All (${sources.length})` : 'Download'}
         </button>
       </div>
 
-      {/* Center: Before -> After Preview */}
-      <div className="flex flex-1 flex-col items-center justify-center gap-4 sm:flex-row sm:gap-8">
-        <div className="flex flex-col items-center gap-2">
-          {sourceInfo && (
-            <img
-              src={sourceInfo.url}
-              alt="Original"
-              className="max-h-40 max-w-[38vw] rounded-xl border border-white/15 object-contain shadow-lg sm:max-h-52 sm:max-w-[260px]"
-            />
-          )}
-          {sourceInfo && (
-            <span className="text-xs text-white/70">
-              {sourceInfo.width}×{sourceInfo.height} · {sourceInfo.sizeKb} KB
-            </span>
-          )}
-        </div>
-
-        <ArrowRight className="h-6 w-6 shrink-0 rotate-90 text-white/60 sm:rotate-0" />
-
-        <div className="flex flex-col items-center gap-2">
-          {tool.id === 'img-bg-remove' && sourceInfo?.img ? (
-            <ManualBgCanvas
-              img={sourceInfo.img}
-              mode={manualMode}
-              brushSize={brushSize}
-              zoom={bgZoom}
-              tolerance={bgTolerance}
-              undoSignal={undoSignal}
-              onChangeBlob={(blob, w, h) => {
-                const url = URL.createObjectURL(blob);
-                setOutputInfo((prev) => {
-                  if (prev?.url) URL.revokeObjectURL(prev.url);
-                  return { url, blob, width: w, height: h, sizeKb: (blob.size / 1024).toFixed(1), ext: 'png' };
-                });
-              }}
-            />
-          ) : outputInfo ? (
-            ['pdf', 'doc', 'html', 'txt', 'json', 'md', 'csv'].includes(outputInfo.ext) ? (
-              <div className="flex h-36 w-48 flex-col items-center justify-center rounded-xl border border-white/25 bg-white/10 p-4 text-center shadow-lg">
-                <span className="text-lg font-bold uppercase text-white">{outputInfo.ext} Ready</span>
-                <span className="mt-1 text-xs text-white/70">{outputInfo.sizeKb} KB</span>
+      {/* Center: All Selected Images Before -> After Previews */}
+      <div className="flex-1 space-y-4 overflow-y-auto pr-1">
+        {sources.map((src) => {
+          const out = outputs[src.key];
+          return (
+            <div
+              key={src.key}
+              className="flex flex-col items-center justify-center gap-4 rounded-2xl border border-white/10 bg-black/20 p-3 sm:flex-row sm:gap-7"
+            >
+              <div className="flex flex-col items-center gap-1.5">
+                <img
+                  src={src.url}
+                  alt={src.file.name}
+                  className={`${sources.length > 1 ? 'max-h-32 sm:max-h-36' : 'max-h-40 sm:max-h-52'} max-w-[36vw] rounded-xl border border-white/15 object-contain shadow-lg sm:max-w-[240px]`}
+                />
+                <span className="max-w-[200px] truncate text-[11px] text-white/70">
+                  {src.file.name} · {src.width}×{src.height} · {src.sizeKb} KB
+                </span>
               </div>
-            ) : (
-              <img
-                src={outputInfo.url}
-                alt="Processed"
-                className="max-h-40 max-w-[38vw] rounded-xl border border-white/25 object-contain shadow-lg sm:max-h-52 sm:max-w-[260px]"
-              />
-            )
-          ) : (
-            <div className="flex h-36 w-48 items-center justify-center rounded-xl border border-white/15 bg-white/5 text-xs text-white/50">
-              Processing…
+
+              <ArrowRight className="h-5 w-5 shrink-0 rotate-90 text-white/60 sm:rotate-0" />
+
+              <div className="flex flex-col items-center gap-1.5">
+                {tool.id === 'img-bg-remove' ? (
+                  <ManualBgCanvas
+                    img={src.img}
+                    mode={manualMode}
+                    brushSize={brushSize}
+                    zoom={bgZoom}
+                    tolerance={bgTolerance}
+                    undoSignal={undoSignal}
+                    onChangeBlob={(blob, w, h) => {
+                      const url = URL.createObjectURL(blob);
+                      setOutputs((prev) => {
+                        if (prev[src.key]?.url) URL.revokeObjectURL(prev[src.key].url);
+                        const next = {
+                          ...prev,
+                          [src.key]: { url, blob, width: w, height: h, sizeKb: (blob.size / 1024).toFixed(1), ext: 'png' },
+                        };
+                        outputsRef.current = next;
+                        return next;
+                      });
+                    }}
+                  />
+                ) : out ? (
+                  ['pdf', 'doc', 'html', 'txt', 'json', 'md', 'csv'].includes(out.ext) ? (
+                    <div className="flex h-32 w-44 flex-col items-center justify-center rounded-xl border border-white/25 bg-white/10 p-3 text-center shadow-lg">
+                      <span className="text-base font-bold uppercase text-white">{out.ext} Ready</span>
+                      <span className="mt-1 text-xs text-white/70">{out.sizeKb} KB</span>
+                    </div>
+                  ) : (
+                    <img
+                      src={out.url}
+                      alt={`${src.file.name} processed`}
+                      className={`${sources.length > 1 ? 'max-h-32 sm:max-h-36' : 'max-h-40 sm:max-h-52'} max-w-[36vw] rounded-xl border border-white/25 object-contain shadow-lg sm:max-w-[240px]`}
+                    />
+                  )
+                ) : (
+                  <div className="flex h-32 w-44 items-center justify-center rounded-xl border border-white/15 bg-white/5 text-xs text-white/50">
+                    Processing…
+                  </div>
+                )}
+
+                {out && (
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] font-medium text-white">
+                      {out.width}×{out.height} · {out.sizeKb} KB
+                    </span>
+                    {sources.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => downloadOne(src, out)}
+                        aria-label={`Download ${src.file.name}`}
+                        className="rounded bg-white/15 p-1 text-white hover:bg-white/30"
+                      >
+                        <Download className="h-3 w-3" />
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
-          )}
-          {outputInfo && (
-            <span className="text-xs font-medium text-white">
-              {outputInfo.width}×{outputInfo.height} · {outputInfo.sizeKb} KB
-            </span>
-          )}
-        </div>
+          );
+        })}
       </div>
 
       {/* Bottom: Compact Simplified Tool Controls */}

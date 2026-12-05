@@ -87,3 +87,6 @@
 - 2026-12-04 (Convert Optional Target KB Dropdown):
   - Added optional Target Size dropdown (`Original`, `15 KB`, `30 KB`, `50 KB`, `70 KB`, `100 KB`, `200 KB`, `500 KB`, `Custom KB`) to `ImageToolEditor.jsx` and `convertImage` in `imageProcessor.js`.
   - Verified `npm test` (10/10 passed), `npm run lint` (0 errors, 0 warnings), and `npm run build` (exit 0).
+- 2026-12-05 (Multi-Image Live Preview & Batch Processing):
+  - Updated `src/components/ImageToolEditor.jsx` to load, process, and render Before → After live previews for ALL selected Safe Space images simultaneously (with per-image download buttons + `Download All`).
+  - Verified `npm test` (10/10 passed), `npm run lint` (0 errors, 0 warnings), and `npm run build` (exit 0).

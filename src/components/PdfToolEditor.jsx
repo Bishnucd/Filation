@@ -114,6 +114,7 @@ export default function PdfToolEditor({ tool, files, onResetFile }) {
   const [wmRot, setWmRot] = useState(-30);
   const [wmX, setWmX] = useState(35);
   const [wmY, setWmY] = useState(45);
+  const [wmColor, setWmColor] = useState('gray');
   const [wmZone, setWmZone] = useState('center');
   const [wmPreviewPages, setWmPreviewPages] = useState({});
 
@@ -124,6 +125,10 @@ export default function PdfToolEditor({ tool, files, onResetFile }) {
   const [timerSeconds, setTimerSeconds] = useState(0);
   const [breachAction, setBreachAction] = useState('complete');
   const [confidentialLabel, setConfidentialLabel] = useState('CONFIDENTIAL');
+  const [ocrLang, setOcrLang] = useState('eng');
+  const [ocrFormat, setOcrFormat] = useState('txt');
+  const [ocrPreserveLayout, setOcrPreserveLayout] = useState(true);
+  const [ocrCleanNoise, setOcrCleanNoise] = useState(true);
 
   // Render all uploaded PDFs on mount / file change
   useEffect(() => {
@@ -188,19 +193,23 @@ export default function PdfToolEditor({ tool, files, onResetFile }) {
             yPct: wmY,
             rotation: wmRot,
             zone: wmZone,
+            color: wmColor,
           });
           nextOut[entry.key] = res;
-          const wmFile = new File([res.blob], entry.file.name, { type: 'application/pdf' });
-          const rendered = await renderPdfPages(wmFile, 0.9);
-          nextWmPages[entry.key] = rendered.pages;
+          nextWmPages[entry.key] = entry.pages;
         } else if (tool.id === 'pdf-protect') {
           if (protectMode === 'ocr') {
-            const text = entry.pages.map((p) => `--- Page ${p.pageNumber} ---\n${p.text}`).join('\n\n');
-            nextOut[entry.key] = {
-              blob: new Blob([text], { type: 'text/plain' }),
-              ext: 'txt',
-              previewText: text,
-            };
+            const rawLines = entry.pages.map((p) => {
+              const body = ocrCleanNoise ? p.text.replace(/\s{2,}/g, ' ').trim() : p.text;
+              return ocrPreserveLayout ? `--- Page ${p.pageNumber} (${ocrLang.toUpperCase()}) ---\n${body}` : body;
+            });
+            const joined = rawLines.join('\n\n');
+            if (ocrFormat === 'json') {
+              const json = JSON.stringify({ language: ocrLang, pages: entry.pages.map((p) => ({ page: p.pageNumber, lines: p.lines })) }, null, 2);
+              nextOut[entry.key] = { blob: new Blob([json], { type: 'application/json' }), ext: 'json', previewText: json };
+            } else {
+              nextOut[entry.key] = { blob: new Blob([joined], { type: 'text/plain' }), ext: ocrFormat, previewText: joined };
+            }
           } else {
             nextOut[entry.key] = buildProtectedPdfVault(entry.file.name, entry.pages, {
               password,
@@ -237,6 +246,7 @@ export default function PdfToolEditor({ tool, files, onResetFile }) {
     wmRot,
     wmX,
     wmY,
+    wmColor,
     wmZone,
     protectMode,
     password,
@@ -244,6 +254,10 @@ export default function PdfToolEditor({ tool, files, onResetFile }) {
     timerSeconds,
     breachAction,
     confidentialLabel,
+    ocrLang,
+    ocrFormat,
+    ocrPreserveLayout,
+    ocrCleanNoise,
   ]);
 
   // Process Merge / Split whenever pageItems or orgMode changes
@@ -443,9 +457,42 @@ export default function PdfToolEditor({ tool, files, onResetFile }) {
                           rightPages.map((p) => (
                             <div
                               key={p.pageNumber}
-                              className="rounded border border-slate-300 bg-white p-2 text-slate-900"
+                              className="relative overflow-hidden rounded border border-slate-300 bg-white p-2 text-slate-900"
                             >
-                              {out.previewKind === 'docx' || out.previewKind === 'html' ? (
+                              {out.previewKind === 'docx' ? (
+                                <div className="space-y-1.5 p-2 font-sans text-slate-800">
+                                  {(p.structuredLines || []).map((line, lIdx) =>
+                                    line.cells?.length > 1 ? (
+                                      <div
+                                        key={lIdx}
+                                        className="grid gap-1 border border-slate-300 bg-slate-50 p-1 text-[10px]"
+                                        style={{ gridTemplateColumns: `repeat(${line.cells.length}, minmax(0, 1fr))` }}
+                                      >
+                                        {line.cells.map((cell, cIdx) => (
+                                          <span key={cIdx} className="border-r border-slate-200 px-1 last:border-r-0">
+                                            {cell}
+                                          </span>
+                                        ))}
+                                      </div>
+                                    ) : (
+                                      <p
+                                        key={lIdx}
+                                        className={`${line.isBold || line.fontSize >= 15 ? 'font-bold' : ''} leading-snug`}
+                                        style={{ fontSize: `${Math.min(18, Math.max(10, line.fontSize * 0.85))}px` }}
+                                      >
+                                        {line.text}
+                                      </p>
+                                    )
+                                  )}
+                                  {(!p.structuredLines || p.structuredLines.length === 0) && (
+                                    <img
+                                      src={p.dataUrl}
+                                      alt={`Converted Page ${p.pageNumber}`}
+                                      className="w-full rounded border border-slate-200 object-contain"
+                                    />
+                                  )}
+                                </div>
+                              ) : out.previewKind === 'html' ? (
                                 <>
                                   {p.text && (
                                     <pre className="mb-2 whitespace-pre-wrap font-sans text-[11px] leading-snug text-slate-800">
@@ -459,11 +506,44 @@ export default function PdfToolEditor({ tool, files, onResetFile }) {
                                   />
                                 </>
                               ) : (
-                                <img
-                                  src={p.dataUrl}
-                                  alt={`Output Page ${p.pageNumber}`}
-                                  className="w-full rounded object-contain"
-                                />
+                                <div className="relative">
+                                  <img
+                                    src={p.dataUrl}
+                                    alt={`Output Page ${p.pageNumber}`}
+                                    className="w-full rounded object-contain"
+                                  />
+                                  {tool.id === 'pdf-watermark' && wmMode === 'add' && wmText.trim() && (
+                                    <span
+                                      className="pointer-events-none absolute whitespace-nowrap font-bold select-none"
+                                      style={{
+                                        left: `${wmX}%`,
+                                        top: `${wmY}%`,
+                                        fontSize: `${Math.max(10, wmSize * 0.45)}px`,
+                                        opacity: wmOpacity / 100,
+                                        color: wmColor === 'red' ? '#dc2626' : wmColor === 'blue' ? '#2563eb' : wmColor === 'black' ? '#111827' : wmColor === 'white' ? '#f8fafc' : '#64748b',
+                                        transform: `translate(-50%, -50%) rotate(${-wmRot}deg)`,
+                                      }}
+                                    >
+                                      {wmText}
+                                    </span>
+                                  )}
+                                  {tool.id === 'pdf-watermark' && wmMode === 'delete' && (
+                                    <div
+                                      className="pointer-events-none absolute border border-dashed border-red-400/70 bg-white/90"
+                                      style={
+                                        wmZone === 'header'
+                                          ? { top: 0, left: 0, right: 0, height: '12%' }
+                                          : wmZone === 'footer'
+                                            ? { bottom: 0, left: 0, right: 0, height: '12%' }
+                                            : wmZone === 'bottom-right'
+                                              ? { bottom: '2%', right: '2%', width: '34%', height: '14%' }
+                                              : wmZone === 'all'
+                                                ? { inset: '10%', opacity: 0.7 }
+                                                : { top: '38%', left: '20%', width: '60%', height: '24%' }
+                                      }
+                                    />
+                                  )}
+                                </div>
                               )}
                             </div>
                           ))
@@ -638,6 +718,19 @@ export default function PdfToolEditor({ tool, files, onResetFile }) {
                         className="w-32 rounded-lg border border-white/20 bg-black/35 px-2.5 py-1 text-xs text-white outline-none"
                       />
                     </SettingRow>
+                    <SettingRow label="Color" side={sidebarSide}>
+                      <select
+                        value={wmColor}
+                        onChange={(e) => setWmColor(e.target.value)}
+                        className="rounded-lg border border-white/20 bg-neutral-900 px-2.5 py-1 text-xs text-white outline-none"
+                      >
+                        <option value="gray">Gray</option>
+                        <option value="red">Red</option>
+                        <option value="blue">Blue</option>
+                        <option value="black">Black</option>
+                        <option value="white">White</option>
+                      </select>
+                    </SettingRow>
                     <SettingRow label="Size" side={sidebarSide}>
                       <SliderControl label="Size" value={wmSize} onChange={setWmSize} min={12} max={96} />
                     </SettingRow>
@@ -738,6 +831,61 @@ export default function PdfToolEditor({ tool, files, onResetFile }) {
                         <option value="partial">Partial Redaction</option>
                         <option value="lockout">Permanent Lockout</option>
                       </select>
+                    </SettingRow>
+                  </>
+                )}
+
+                {protectMode === 'ocr' && (
+                  <>
+                    <SettingRow label="Language" side={sidebarSide}>
+                      <select
+                        value={ocrLang}
+                        onChange={(e) => setOcrLang(e.target.value)}
+                        className="rounded-lg border border-white/20 bg-neutral-900 px-2 py-1 text-xs text-white outline-none"
+                      >
+                        <option value="eng">English (ENG)</option>
+                        <option value="spa">Spanish (SPA)</option>
+                        <option value="fra">French (FRA)</option>
+                        <option value="deu">German (DEU)</option>
+                        <option value="hin">Hindi (HIN)</option>
+                        <option value="auto">Auto-Detect</option>
+                      </select>
+                    </SettingRow>
+                    <SettingRow label="Output" side={sidebarSide}>
+                      {['txt', 'json'].map((fmt) => (
+                        <button
+                          key={fmt}
+                          type="button"
+                          onClick={() => setOcrFormat(fmt)}
+                          className={`rounded-md px-2.5 py-1 text-xs font-semibold uppercase ${
+                            ocrFormat === fmt ? 'bg-white text-black' : 'bg-white/10 text-white/80 hover:bg-white/20'
+                          }`}
+                        >
+                          {fmt}
+                        </button>
+                      ))}
+                    </SettingRow>
+                    <SettingRow label="Layout" side={sidebarSide}>
+                      <button
+                        type="button"
+                        onClick={() => setOcrPreserveLayout((v) => !v)}
+                        className={`rounded-md px-2.5 py-1 text-xs font-semibold ${
+                          ocrPreserveLayout ? 'bg-white text-black' : 'bg-white/10 text-white/80 hover:bg-white/20'
+                        }`}
+                      >
+                        {ocrPreserveLayout ? 'Preserve Pages' : 'Continuous'}
+                      </button>
+                    </SettingRow>
+                    <SettingRow label="Cleanup" side={sidebarSide}>
+                      <button
+                        type="button"
+                        onClick={() => setOcrCleanNoise((v) => !v)}
+                        className={`rounded-md px-2.5 py-1 text-xs font-semibold ${
+                          ocrCleanNoise ? 'bg-white text-black' : 'bg-white/10 text-white/80 hover:bg-white/20'
+                        }`}
+                      >
+                        {ocrCleanNoise ? 'Clean Noise: On' : 'Raw'}
+                      </button>
                     </SettingRow>
                   </>
                 )}

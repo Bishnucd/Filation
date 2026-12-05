@@ -63,26 +63,52 @@ export async function renderPdfPages(file, scale = 1.25) {
     await page.render({ canvasContext: ctx, viewport }).promise;
     const dataUrl = canvas.toDataURL('image/png');
 
-    // Group text items by vertical Y coordinate into clean lines
+    // Group text items by vertical Y coordinate into structured lines with font size, bold & column detection
     const textContent = await page.getTextContent();
     const linesMap = new Map();
     textContent.items.forEach((item) => {
       if (!item.str || !item.str.trim()) return;
       const y = Math.round((item.transform?.[5] ?? 0) / 4) * 4;
+      const fontSize = Math.max(8, Math.round(Math.hypot(item.transform?.[0] ?? 11, item.transform?.[1] ?? 0)));
+      const isBold = /bold|black|heavy|semibold/i.test(item.fontName || '');
       if (!linesMap.has(y)) linesMap.set(y, []);
-      linesMap.get(y).push({ x: item.transform?.[4] ?? 0, str: item.str });
+      linesMap.get(y).push({
+        x: item.transform?.[4] ?? 0,
+        str: item.str,
+        fontSize,
+        isBold,
+      });
     });
 
-    const lines = Array.from(linesMap.entries())
+    const structuredLines = Array.from(linesMap.entries())
       .sort((a, b) => b[0] - a[0])
-      .map(([, items]) =>
-        items
-          .sort((a, b) => a.x - b.x)
-          .map((i) => i.str)
-          .join(' ')
-          .trim()
-      )
-      .filter(Boolean);
+      .map(([, items]) => {
+        const sorted = items.sort((a, b) => a.x - b.x);
+        // Detect multi-column cells separated by large horizontal gaps (> 28pt)
+        const cells = [];
+        let current = '';
+        let prevEnd = null;
+        sorted.forEach((it) => {
+          if (prevEnd !== null && it.x - prevEnd > 28) {
+            if (current.trim()) cells.push(current.trim());
+            current = it.str;
+          } else {
+            current = current ? `${current} ${it.str}` : it.str;
+          }
+          prevEnd = it.x + it.str.length * (it.fontSize * 0.45);
+        });
+        if (current.trim()) cells.push(current.trim());
+
+        return {
+          text: sorted.map((i) => i.str).join(' ').trim(),
+          cells,
+          fontSize: sorted[0]?.fontSize || 11,
+          isBold: sorted.some((i) => i.isBold),
+        };
+      })
+      .filter((l) => l.text);
+
+    const lines = structuredLines.map((l) => l.text);
 
     pages.push({
       pageNumber: p,
@@ -90,6 +116,7 @@ export async function renderPdfPages(file, scale = 1.25) {
       height: canvas.height,
       dataUrl,
       lines,
+      structuredLines,
       text: lines.join('\n'),
     });
   }
@@ -116,51 +143,81 @@ export async function convertPdfToFormat(file, pages, targetExt) {
 
   if (targetExt === 'docx') {
     const sections = pages.map((p) => {
-      const imgBytes = dataUrlToUint8Array(p.dataUrl);
-      const maxDocW = 540;
-      const ratio = p.height / Math.max(1, p.width);
-      const docH = Math.round(maxDocW * ratio);
+      const sLines = p.structuredLines || p.lines.map((t) => ({ text: t, cells: [t], fontSize: 11, isBold: false }));
+      const children = [];
+      let tableBuffer = [];
 
-      const textParas = (p.lines.length ? p.lines : [' ']).map(
-        (line) =>
-          new Paragraph({
-            children: [new TextRun({ text: line, size: 22 })],
-            spacing: { after: 100 },
+      const flushTable = () => {
+        if (!tableBuffer.length) return;
+        const maxCols = Math.max(...tableBuffer.map((r) => r.length));
+        children.push(
+          new Table({
+            width: { size: 100, type: WidthType.PERCENTAGE },
+            rows: tableBuffer.map(
+              (row) =>
+                new TableRow({
+                  children: Array.from({ length: maxCols }).map((_, cIdx) => (
+                    new TableCell({
+                      borders: {
+                        top: { style: BorderStyle.SINGLE, size: 4, color: '94A3B8' },
+                        bottom: { style: BorderStyle.SINGLE, size: 4, color: '94A3B8' },
+                        left: { style: BorderStyle.SINGLE, size: 4, color: '94A3B8' },
+                        right: { style: BorderStyle.SINGLE, size: 4, color: '94A3B8' },
+                      },
+                      children: [
+                        new Paragraph({
+                          children: [new TextRun({ text: row[cIdx] || '', size: 20 })],
+                        }),
+                      ],
+                    })
+                  )),
+                })
+            ),
           })
-      );
+        );
+        tableBuffer = [];
+      };
 
-      // Bordered container table so lines/borders & editable text + page visual stay structured in Word
-      const borderedBox = new Table({
-        width: { size: 100, type: WidthType.PERCENTAGE },
-        rows: [
-          new TableRow({
+      sLines.forEach((line) => {
+        if (line.cells && line.cells.length > 1) {
+          tableBuffer.push(line.cells);
+        } else {
+          flushTable();
+          children.push(
+            new Paragraph({
+              children: [
+                new TextRun({
+                  text: line.text,
+                  size: Math.min(48, Math.max(18, line.fontSize * 2)),
+                  bold: line.isBold || line.fontSize >= 15,
+                }),
+              ],
+              spacing: { after: 120 },
+            })
+          );
+        }
+      });
+      flushTable();
+
+      // Only embed page visual if the page has zero selectable text (scanned/image-only page)
+      if (!sLines.length && p.dataUrl) {
+        const imgBytes = dataUrlToUint8Array(p.dataUrl);
+        const maxDocW = 540;
+        const docH = Math.round(maxDocW * (p.height / Math.max(1, p.width)));
+        children.push(
+          new Paragraph({
             children: [
-              new TableCell({
-                borders: {
-                  top: { style: BorderStyle.SINGLE, size: 6, color: 'CBD5E1' },
-                  bottom: { style: BorderStyle.SINGLE, size: 6, color: 'CBD5E1' },
-                  left: { style: BorderStyle.SINGLE, size: 6, color: 'CBD5E1' },
-                  right: { style: BorderStyle.SINGLE, size: 6, color: 'CBD5E1' },
-                },
-                children: [
-                  ...textParas,
-                  new Paragraph({
-                    children: [
-                      new ImageRun({
-                        data: imgBytes,
-                        transformation: { width: maxDocW, height: docH },
-                        type: 'png',
-                      }),
-                    ],
-                  }),
-                ],
+              new ImageRun({
+                data: imgBytes,
+                transformation: { width: maxDocW, height: docH },
+                type: 'png',
               }),
             ],
-          }),
-        ],
-      });
+          })
+        );
+      }
 
-      return { children: [borderedBox] };
+      return { children: children.length ? children : [new Paragraph({ children: [new TextRun(' ')] })] };
     });
 
     const doc = new Document({ sections });
@@ -168,7 +225,10 @@ export async function convertPdfToFormat(file, pages, targetExt) {
     return {
       blob,
       ext: 'docx',
-      previewPages: pages,
+      previewPages: pages.map((p) => ({
+        ...p,
+        structuredLines: p.structuredLines || p.lines.map((t) => ({ text: t, cells: [t], fontSize: 11, isBold: false })),
+      })),
       previewText: fullText,
       previewKind: 'docx',
     };
@@ -374,7 +434,7 @@ export async function compressPdfFile(file, pages, { optionId = 'pdf-target', ta
  */
 export async function watermarkPdfFile(
   file,
-  { mode = 'add', text = 'CONFIDENTIAL', fontSize = 36, opacity = 0.35, xPct = 50, yPct = 50, rotation = -30, zone = 'center' }
+  { mode = 'add', text = 'CONFIDENTIAL', fontSize = 36, opacity = 0.35, xPct = 50, yPct = 50, rotation = -30, zone = 'center', color = 'gray' }
 ) {
   const bytes = new Uint8Array(await file.arrayBuffer());
   const doc = await PDFDocument.load(bytes);
@@ -395,12 +455,19 @@ export async function watermarkPdfFile(
         page.drawRectangle({ x: z.x, y: z.y, width: z.w, height: z.h, color: rgb(1, 1, 1), opacity: 0.96 });
       });
     } else if (text.trim()) {
+      const colorMap = {
+        gray: rgb(0.45, 0.45, 0.5),
+        red: rgb(0.85, 0.2, 0.2),
+        blue: rgb(0.2, 0.45, 0.9),
+        black: rgb(0.1, 0.1, 0.1),
+        white: rgb(0.96, 0.96, 0.98),
+      };
       page.drawText(text.trim(), {
-        x: (xPct / 100) * width * 0.75,
-        y: (yPct / 100) * height * 0.85,
+        x: (xPct / 100) * width,
+        y: ((100 - yPct) / 100) * height,
         size: Number(fontSize) || 36,
         font,
-        color: rgb(0.45, 0.45, 0.5),
+        color: colorMap[color] || colorMap.gray,
         opacity: Math.max(0.05, Math.min(1, Number(opacity) || 0.35)),
         rotate: degrees(Number(rotation) || 0),
       });

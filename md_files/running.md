@@ -122,3 +122,8 @@
     - `Watermark & Sign`: Live sidebar controls for Add (text, size, opacity, angle, X/Y position) and Delete (zone removal) with live re-rendered PDF page previews.
     - `Protect / OCR`: Self-contained Protected Vault with confidentiality label, password, max attempts (e.g. 3), auto-expiry timer, and breach action (`Complete Self-Destruct`, `Partial Redaction`, `Permanent Lockout`), plus OCR text extraction.
   - Verified `npm test` (11/11 passed), `npm run lint` (0 errors, 0 warnings), and `npm run build` (exit 0).
+- 2026-12-05 (PDF->Word Editable Structure, Live Watermark Overlay & OCR Options):
+  - Upgraded `pdfProcessor.js` `renderPdfPages` & `convertPdfToFormat('docx')` to extract font sizes, bold weights, and multi-column gaps into real editable Word paragraphs and bordered Word tables (removing the redundant full-page screenshot copy on text pages).
+  - Fixed `watermarkPdfFile` Y-axis coordinates + added Color selector, and added instant live CSS watermark/redaction overlay preview in `PdfToolEditor.jsx` so sidebar edits reflect immediately.
+  - Added full OCR options (`Language`, `Output Format` TXT/JSON, `Layout`, `Cleanup`) in `PdfToolEditor.jsx`.
+  - Verified `npm test` (11/11 passed), `npm run lint` (0 errors, 0 warnings), and `npm run build` (exit 0).

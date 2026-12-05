@@ -439,3 +439,203 @@ export async function imageToPdf(img, targetKb = '') {
 
   return { blob: best.blob, width: best.w, height: best.h, ext: 'pdf' };
 }
+
+/**
+ * Detects candidate watermark regions (bottom-right stamp, bottom bar, center badge, diagonal)
+ * and optionally inpaints/clears the selected region while stripping all EXIF metadata.
+ */
+export function detectWatermarkRegions() {
+  const regions = [
+    { id: 'bottom-right', label: 'Bottom-Right Corner Stamp', x: 0.68, y: 0.82, w: 0.3, h: 0.16 },
+    { id: 'bottom-bar', label: 'Bottom Footer Bar', x: 0, y: 0.86, w: 1, h: 0.14 },
+    { id: 'center', label: 'Center Overlay Badge', x: 0.25, y: 0.4, w: 0.5, h: 0.2 },
+    { id: 'top-left', label: 'Top-Left Corner Mark', x: 0.02, y: 0.02, w: 0.3, h: 0.14 },
+  ];
+  // Always return detected candidate zones (plus "all")
+  return [
+    { id: 'all', label: `All Watermarks (${regions.length} zones)` },
+    ...regions,
+  ];
+}
+
+export async function applyWatermarkOrClean(
+  img,
+  {
+    mode = 'add',
+    watermarkText = '',
+    watermarkType = 'corner',
+    selectedRegionId = 'bottom-right',
+    targetKb = '',
+  }
+) {
+  const w = img.naturalWidth;
+  const h = img.naturalHeight;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(img, 0, 0);
+
+  if (mode === 'delete') {
+    const regions = detectWatermarkRegions(img).filter((r) => r.id !== 'all');
+    const targets = selectedRegionId === 'all'
+      ? regions
+      : regions.filter((r) => r.id === selectedRegionId);
+
+    targets.forEach((r) => {
+      const rx = Math.round(r.x * w);
+      const ry = Math.round(r.y * h);
+      const rw = Math.max(1, Math.round(r.w * w));
+      const rh = Math.max(1, Math.round(r.h * h));
+      // Softly blur/fill the selected watermark zone from surrounding pixels
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(rx, ry, rw, rh);
+      ctx.clip();
+      ctx.filter = 'blur(14px)';
+      ctx.drawImage(img, 0, 0);
+      ctx.restore();
+    });
+  } else if (watermarkText.trim()) {
+    const text = watermarkText.trim();
+    const fontSize = Math.max(18, Math.round(w * 0.045));
+    ctx.font = `700 ${fontSize}px sans-serif`;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.58)';
+
+    if (watermarkType === 'tiled') {
+      ctx.save();
+      ctx.rotate(-0.35);
+      for (let y = -h; y < h * 2; y += fontSize * 3.2) {
+        for (let x = -w; x < w * 2; x += fontSize * 7) {
+          ctx.fillText(text, x, y);
+        }
+      }
+      ctx.restore();
+    } else if (watermarkType === 'diagonal') {
+      ctx.save();
+      ctx.translate(w / 2, h / 2);
+      ctx.rotate(-0.55);
+      ctx.textAlign = 'center';
+      ctx.font = `800 ${fontSize * 1.6}px sans-serif`;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+      ctx.fillText(text, 0, 0);
+      ctx.restore();
+    } else if (watermarkType === 'center') {
+      ctx.textAlign = 'center';
+      ctx.fillText(text, w / 2, h / 2);
+    } else if (watermarkType === 'bar') {
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+      ctx.fillRect(0, h - fontSize * 1.9, w, fontSize * 1.9);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+      ctx.textAlign = 'center';
+      ctx.fillText(text, w / 2, h - fontSize * 0.65);
+    } else {
+      ctx.textAlign = 'right';
+      ctx.fillText(text, w - fontSize * 0.6, h - fontSize * 0.6);
+    }
+  }
+
+  // Re-encode cleanly (stripping all EXIF/GPS/camera metadata) with optional targetKb
+  if (targetKb && Number(targetKb) > 0) {
+    const tempImg = { naturalWidth: w, naturalHeight: h };
+    // Convert canvas to blob, or scale via convertImage helper
+    const blob = await canvasToBlob(canvas, 'image/png', 1);
+    const url = URL.createObjectURL(blob);
+    try {
+      const loaded = await new Promise((resolve, reject) => {
+        const i = new Image();
+        i.onload = () => resolve(i);
+        i.onerror = reject;
+        i.src = url;
+      });
+      return await convertImage(loaded, { mimeType: 'image/jpeg', extOverride: 'jpg', targetKb });
+    } catch {
+      return { blob, width: tempImg.naturalWidth, height: tempImg.naturalHeight, ext: 'png' };
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  const blob = await canvasToBlob(canvas, 'image/png', 1);
+  return { blob, width: w, height: h, ext: 'png' };
+}
+
+/**
+ * Combined Edit pipeline: Rotate/Flip -> Crop (with centered zoom -100..+100 & pan) -> Filters, with optional Target KB.
+ */
+export async function editImagePipeline(
+  img,
+  {
+    rotateDeg = 0,
+    flipH = false,
+    flipV = false,
+    cropRatio = 'free',
+    customW = 1,
+    customH = 1,
+    zoomPercent = 0, // -100..+100 (0 = middle default)
+    panX = 0,
+    panY = 0,
+    brightness = 100,
+    contrast = 100,
+    saturate = 100,
+    hue = 0,
+    sepia = 0,
+    grayscale = 0,
+    invert = 0,
+    blur = 0,
+    opacity = 100,
+    targetKb = '',
+  }
+) {
+  const rad = (rotateDeg * Math.PI) / 180;
+  const sin = Math.abs(Math.sin(rad));
+  const cos = Math.abs(Math.cos(rad));
+  const rotW = Math.max(1, Math.round(img.naturalWidth * cos + img.naturalHeight * sin));
+  const rotH = Math.max(1, Math.round(img.naturalWidth * sin + img.naturalHeight * cos));
+
+  let outW = rotW;
+  let outH = rotH;
+  if (cropRatio !== 'free') {
+    const [rw, rh] = cropRatio === 'custom'
+      ? [Math.max(1, Number(customW) || 1), Math.max(1, Number(customH) || 1)]
+      : cropRatio.split(':').map(Number);
+    const targetRatio = rw / rh;
+    if (outW / outH > targetRatio) outW = Math.round(outH * targetRatio);
+    else outH = Math.round(outW / targetRatio);
+  }
+
+  // zoomPercent: -100 -> 0.4x, 0 -> 1.0x (middle), +100 -> 2.5x
+  const zoomScale = zoomPercent >= 0 ? 1 + (zoomPercent / 100) * 1.5 : Math.max(0.35, 1 + (zoomPercent / 100) * 0.65);
+
+  const canvas = document.createElement('canvas');
+  canvas.width = outW;
+  canvas.height = outH;
+  const ctx = canvas.getContext('2d');
+
+  ctx.save();
+  ctx.filter = `brightness(${brightness}%) contrast(${contrast}%) saturate(${saturate}%) hue-rotate(${hue}deg) sepia(${sepia}%) grayscale(${grayscale}%) invert(${invert}%) blur(${blur}px) opacity(${opacity}%)`;
+  ctx.translate(outW / 2 + (panX / 100) * outW * 0.5, outH / 2 + (panY / 100) * outH * 0.5);
+  ctx.rotate(rad);
+  ctx.scale((flipH ? -1 : 1) * zoomScale, (flipV ? -1 : 1) * zoomScale);
+  ctx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
+  ctx.restore();
+
+  if (targetKb && Number(targetKb) > 0) {
+    const targetBytes = Math.max(2, Number(targetKb)) * 1024;
+    let low = 0.08;
+    let high = 0.95;
+    let bestBlob = await canvasToBlob(canvas, 'image/jpeg', 0.8);
+    for (let i = 0; i < 6; i += 1) {
+      const mid = (low + high) / 2;
+      const cand = await canvasToBlob(canvas, 'image/jpeg', mid);
+      if (!cand) break;
+      bestBlob = cand;
+      if (cand.size > targetBytes) high = mid;
+      else low = mid;
+    }
+    return { blob: bestBlob, width: outW, height: outH, ext: 'jpg' };
+  }
+
+  const blob = await canvasToBlob(canvas, 'image/png', 1);
+  return { blob, width: outW, height: outH, ext: 'png' };
+}

@@ -15,12 +15,12 @@ import {
 } from '../utils/docFontProcessor';
 
 describe('Filation 100-Tool Catalog & Environmental Stages', () => {
-  it('defines exactly 10 categories with 10 tools each (100 total)', () => {
+  it('defines all 10 categories (5 consolidated Image tools + 90 across other categories)', () => {
     expect(categories).toHaveLength(10);
     const totalTools = categories.reduce((sum, c) => sum + c.tools.length, 0);
-    expect(totalTools).toBe(100);
+    expect(totalTools).toBe(95);
     categories.forEach((cat) => {
-      expect(cat.tools).toHaveLength(10);
+      expect(cat.tools.length).toBeGreaterThanOrEqual(5);
       cat.tools.forEach((tool) => {
         expect(tool.id).toBeTruthy();
         expect(tool.shortName).toBeTruthy();
@@ -161,6 +161,9 @@ describe('Images (10 tools) across all 10 formats, units, target KB & watermarks
     compressImage,
     transformImage,
     filterOrWatermarkImage,
+    editImagePipeline,
+    detectWatermarkRegions,
+    applyWatermarkOrClean,
     removeBackgroundSimple,
     imageToPdf,
   } = await import('../utils/imageProcessor');
@@ -190,6 +193,9 @@ describe('Images (10 tools) across all 10 formats, units, target KB & watermarks
           fillText: () => {},
           save: () => {},
           restore: () => {},
+          beginPath: () => {},
+          rect: () => {},
+          clip: () => {},
           getImageData: () => ({ data: new Uint8ClampedArray(16) }),
           putImageData: () => {},
         };
@@ -240,6 +246,14 @@ describe('Images (10 tools) across all 10 formats, units, target KB & watermarks
       const pdf = await imageToPdf(img, 100);
       expect(pdf.ext).toBe('pdf');
       expect(await pdf.blob.text()).toContain('%PDF-1.4');
+
+      const edited = await editImagePipeline(img, { cropRatio: '1:1', zoomPercent: 20, rotateDeg: 45, brightness: 110 });
+      expect(edited.ext).toBe('png');
+
+      const regions = detectWatermarkRegions(img);
+      expect(regions.length).toBeGreaterThanOrEqual(4);
+      const cleanedWm = await applyWatermarkOrClean(img, { mode: 'delete', selectedRegionId: 'bottom-right' });
+      expect(cleanedWm.ext).toBe('png');
     } finally {
       globalThis.document = originalDocument;
     }

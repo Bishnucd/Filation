@@ -90,3 +90,8 @@
 - 2026-12-05 (Multi-Image Live Preview & Batch Processing):
   - Updated `src/components/ImageToolEditor.jsx` to load, process, and render Before → After live previews for ALL selected Safe Space images simultaneously (with per-image download buttons + `Download All`).
   - Verified `npm test` (10/10 passed), `npm run lint` (0 errors, 0 warnings), and `npm run build` (exit 0).
+- 2026-12-05 (Consolidated 5-Tool Images Suite + Synchronized Slider Inputs):
+  - Consolidated Images from 10 tools into 5 focused tools (`Convert`, `Resize`, `Edit`, `Remove BG`, `Watermark & EXIF`) in `src/data/categories.js`, `src/utils/imageProcessor.js`, and `src/components/ImageToolEditor.jsx`.
+  - Added individual `Save` download button on every image row alongside `Download All`.
+  - Added synchronized numeric inputs beside every slider (`SliderWithInput`), centered Crop Zoom at `0` (`-100..+100`), and added Target KB control across tools.
+  - Verified `npm test` (10/10 passed), `npm run lint` (0 errors, 0 warnings), and `npm run build` (exit 0).

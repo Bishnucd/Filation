@@ -81,14 +81,29 @@ function InfoBadge({ text }) {
   );
 }
 
+function SidebarSection({ title, side, children }) {
+  return (
+    <div className="mb-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 last:mb-0">
+      <div
+        className={`mb-1 border-b border-white/10 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-white/55 ${
+          side === 'right' ? 'text-right' : 'text-left'
+        }`}
+      >
+        {title}
+      </div>
+      {children}
+    </div>
+  );
+}
+
 function SettingRow({ label, side, children }) {
   return (
     <div
-      className={`flex items-center justify-between gap-3 border-b border-white/10 py-2.5 last:border-b-0 ${
+      className={`flex items-center justify-between gap-3 border-b border-white/10 py-3 last:border-b-0 ${
         side === 'right' ? 'flex-row-reverse text-right' : 'flex-row text-left'
       }`}
     >
-      <span className="shrink-0 text-xs font-medium text-white/80">{label}</span>
+      <span className="shrink-0 text-xs font-medium text-white/85 md:text-sm">{label}</span>
       <div className="flex flex-wrap items-center gap-1.5">{children}</div>
     </div>
   );
@@ -96,7 +111,7 @@ function SettingRow({ label, side, children }) {
 
 function SliderControl({ value, onChange, min, max, step = 1, unit = '', label }) {
   return (
-    <div className="flex items-center gap-1.5">
+    <div className="flex items-center gap-2">
       <input
         type="range"
         min={min}
@@ -105,7 +120,7 @@ function SliderControl({ value, onChange, min, max, step = 1, unit = '', label }
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
         aria-label={label}
-        className="w-20 accent-white"
+        className="w-24 accent-white sm:w-28"
       />
       <input
         type="text"
@@ -118,9 +133,9 @@ function SliderControl({ value, onChange, min, max, step = 1, unit = '', label }
           if (Number.isFinite(n)) onChange(Math.max(min, Math.min(max, n)));
         }}
         aria-label={`${label} value`}
-        className="no-spinners w-11 rounded border border-white/20 bg-black/35 px-1 py-0.5 text-center text-[11px] text-white outline-none"
+        className="no-spinners w-12 rounded-md border border-white/20 bg-black/35 px-1.5 py-1 text-center text-xs text-white outline-none"
       />
-      {unit && <span className="text-[11px] text-white/50">{unit}</span>}
+      {unit && <span className="text-xs text-white/50">{unit}</span>}
     </div>
   );
 }
@@ -348,14 +363,14 @@ export default function ImageToolEditor({ tool, files, onResetFile }) {
         </button>
       </div>
 
-      {/* Main Split Workspace: ~68% Image Previews + ~32% Switchable Left/Right Options Sidebar */}
+      {/* Adaptive Split Workspace: Stacked on Smartphone, ~63% Previews + ~37% Sectioned Sidebar on Laptop/Desktop */}
       <div
         className={`flex flex-1 flex-col gap-4 overflow-hidden md:flex-row ${
           sidebarSide === 'left' ? 'md:flex-row-reverse' : ''
         }`}
       >
-        {/* 68% Images Preview Area */}
-        <div className="flex-1 space-y-3 overflow-y-auto pr-1">
+        {/* Image Previews Area */}
+        <div className="max-h-[44vh] flex-1 space-y-3 overflow-y-auto pr-1 md:max-h-none">
           {sources.map((src) => {
             const out = outputs[src.key];
             const isFocused = !applyToAll && activeKey === src.key;
@@ -459,16 +474,16 @@ export default function ImageToolEditor({ tool, files, onResetFile }) {
           })}
         </div>
 
-        {/* ~32% Options Sidebar (Right by default, switchable to Left) */}
-        <aside className="flex w-full shrink-0 flex-col rounded-2xl border border-white/15 bg-black/30 p-4 md:w-[33%] md:min-w-[270px] md:max-w-[360px]">
+        {/* Adaptive Section-Wise Options Sidebar (Right by default on Laptop/Desktop, stacked below on Smartphone) */}
+        <aside className="flex max-h-[46vh] w-full shrink-0 flex-col rounded-2xl border border-white/15 bg-black/30 p-4 md:max-h-none md:w-[37%] md:min-w-[310px] md:max-w-[430px] md:p-5">
           <div
-            className={`mb-2 flex items-center justify-between border-b border-white/10 pb-2.5 ${
+            className={`mb-3 flex items-center justify-between border-b border-white/10 pb-2.5 ${
               sidebarSide === 'right' ? 'flex-row-reverse' : 'flex-row'
             }`}
           >
             <div className="flex items-center gap-1.5">
               <InfoBadge text={tool.description} />
-              <span className="truncate text-xs font-bold uppercase tracking-wider text-white/85">
+              <span className="truncate text-xs font-bold uppercase tracking-wider text-white/90 md:text-sm">
                 {applyToAll || sources.length <= 1 ? `${tool.shortName} Options` : activeSource?.file.name}
               </span>
             </div>
@@ -477,7 +492,7 @@ export default function ImageToolEditor({ tool, files, onResetFile }) {
               type="button"
               onClick={() => setSidebarSide((s) => (s === 'right' ? 'left' : 'right'))}
               title={`Move sidebar to ${sidebarSide === 'right' ? 'left' : 'right'}`}
-              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2 py-1 text-[11px] text-white/75 transition-colors hover:bg-white/15 hover:text-white"
+              className="hidden shrink-0 items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-xs text-white/75 transition-colors hover:bg-white/15 hover:text-white md:inline-flex"
             >
               {sidebarSide === 'right' ? <PanelLeft className="h-3.5 w-3.5" /> : <PanelRight className="h-3.5 w-3.5" />}
               <span>{sidebarSide === 'right' ? 'Left' : 'Right'}</span>
@@ -487,95 +502,99 @@ export default function ImageToolEditor({ tool, files, onResetFile }) {
           <div className="flex-1 overflow-y-auto pr-1">
             {tool.id === 'img-convert' && (
               <>
-                {/* 5 Rows x 2 Columns Format Grid with top-right hover Info icon */}
-                <div className="mb-3 grid grid-cols-2 gap-2">
-                  {CONVERT_IMAGE_FORMATS.map((fmt) => {
-                    const isFmt = currentSettings.targetFormat.id === fmt.id;
-                    return (
-                      <div
-                        key={fmt.id}
-                        onClick={() => updateSettings({ targetFormat: fmt })}
-                        role="button"
-                        tabIndex={0}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') updateSettings({ targetFormat: fmt });
-                        }}
-                        className={`relative flex h-12 cursor-pointer items-center justify-center rounded-xl border text-xs font-bold transition-colors ${
-                          isFmt
-                            ? 'border-white bg-white text-black'
-                            : 'border-white/15 bg-white/10 text-white hover:border-white/35 hover:bg-white/15'
-                        }`}
-                      >
-                        <span>{fmt.label}</span>
+                <SidebarSection title="Output Format" side={sidebarSide}>
+                  {/* 5 Rows x 2 Columns Larger Format Grid */}
+                  <div className="my-2 grid grid-cols-2 gap-2.5">
+                    {CONVERT_IMAGE_FORMATS.map((fmt) => {
+                      const isFmt = currentSettings.targetFormat.id === fmt.id;
+                      return (
                         <div
-                          className="group/finfo absolute right-1.5 top-1.5 z-20"
-                          onClick={(e) => e.stopPropagation()}
+                          key={fmt.id}
+                          onClick={() => updateSettings({ targetFormat: fmt })}
+                          role="button"
+                          tabIndex={0}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') updateSettings({ targetFormat: fmt });
+                          }}
+                          className={`relative flex h-14 cursor-pointer items-center justify-center rounded-xl border text-xs font-bold transition-colors md:text-sm ${
+                            isFmt
+                              ? 'border-white bg-white text-black'
+                              : 'border-white/15 bg-white/10 text-white hover:border-white/35 hover:bg-white/15'
+                          }`}
                         >
-                          <span
-                            tabIndex={0}
-                            aria-label={`About ${fmt.label}`}
-                            className={`inline-flex cursor-help p-0.5 ${isFmt ? 'text-black/50 hover:text-black' : 'text-white/50 hover:text-white'}`}
+                          <span>{fmt.label}</span>
+                          <div
+                            className="group/finfo absolute right-2 top-2 z-20"
+                            onClick={(e) => e.stopPropagation()}
                           >
-                            <Info className="h-3 w-3" />
-                          </span>
-                          <div className="pointer-events-none absolute right-0 top-full z-50 mt-1 w-48 rounded-xl border border-white/20 bg-neutral-900/95 p-2.5 text-left text-[11px] font-normal leading-relaxed text-white/90 opacity-0 shadow-2xl backdrop-blur-md transition-opacity duration-150 group-hover/finfo:opacity-100 group-focus-within/finfo:opacity-100">
-                            <p className="font-semibold text-white">{fmt.label} (.{fmt.ext})</p>
-                            <p className="mt-0.5 text-white/75">{fmt.desc}</p>
+                            <span
+                              tabIndex={0}
+                              aria-label={`About ${fmt.label}`}
+                              className={`inline-flex cursor-help p-0.5 ${isFmt ? 'text-black/50 hover:text-black' : 'text-white/50 hover:text-white'}`}
+                            >
+                              <Info className="h-3.5 w-3.5" />
+                            </span>
+                            <div className="pointer-events-none absolute right-0 top-full z-50 mt-1 w-48 rounded-xl border border-white/20 bg-neutral-900/95 p-2.5 text-left text-[11px] font-normal leading-relaxed text-white/90 opacity-0 shadow-2xl backdrop-blur-md transition-opacity duration-150 group-hover/finfo:opacity-100 group-focus-within/finfo:opacity-100">
+                              <p className="font-semibold text-white">{fmt.label} (.{fmt.ext})</p>
+                              <p className="mt-0.5 text-white/75">{fmt.desc}</p>
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    );
-                  })}
-                </div>
+                      );
+                    })}
+                  </div>
+                </SidebarSection>
 
-                <SettingRow label="Export PDF" side={sidebarSide}>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      updateSettings({
-                        targetFormat: { id: 'pdf', label: 'PDF', mime: 'application/pdf', ext: 'pdf' },
-                      })
-                    }
-                    className={`rounded-lg px-3 py-1 text-xs font-semibold ${
-                      currentSettings.targetFormat.id === 'pdf'
-                        ? 'bg-white text-black'
-                        : 'bg-white/10 text-white/80 hover:bg-white/20'
-                    }`}
-                  >
-                    PDF Document
-                  </button>
-                </SettingRow>
-
-                <SettingRow label="Target Size" side={sidebarSide}>
-                  <select
-                    value={currentSettings.convertSizePreset}
-                    onChange={(e) => updateSettings({ convertSizePreset: e.target.value })}
-                    aria-label="Optional target size"
-                    className="rounded-lg border border-white/20 bg-neutral-900 px-2 py-1 text-xs text-white outline-none"
-                  >
-                    <option value="">Original</option>
-                    <option value="15">15 KB</option>
-                    <option value="30">30 KB</option>
-                    <option value="50">50 KB</option>
-                    <option value="70">70 KB</option>
-                    <option value="100">100 KB</option>
-                    <option value="200">200 KB</option>
-                    <option value="500">500 KB</option>
-                    <option value="custom">Custom KB</option>
-                  </select>
-                </SettingRow>
-
-                {currentSettings.convertSizePreset === 'custom' && (
-                  <SettingRow label="Custom KB" side={sidebarSide}>
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      value={currentSettings.convertCustomKb}
-                      onChange={(e) => updateSettings({ convertCustomKb: e.target.value })}
-                      className="no-spinners w-20 rounded-lg border border-white/20 bg-black/35 px-2 py-1 text-center text-xs text-white outline-none"
-                    />
+                <SidebarSection title="Document & Size" side={sidebarSide}>
+                  <SettingRow label="Export PDF" side={sidebarSide}>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateSettings({
+                          targetFormat: { id: 'pdf', label: 'PDF', mime: 'application/pdf', ext: 'pdf' },
+                        })
+                      }
+                      className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold ${
+                        currentSettings.targetFormat.id === 'pdf'
+                          ? 'bg-white text-black'
+                          : 'bg-white/10 text-white/80 hover:bg-white/20'
+                      }`}
+                    >
+                      PDF Document
+                    </button>
                   </SettingRow>
-                )}
+
+                  <SettingRow label="Target Size" side={sidebarSide}>
+                    <select
+                      value={currentSettings.convertSizePreset}
+                      onChange={(e) => updateSettings({ convertSizePreset: e.target.value })}
+                      aria-label="Optional target size"
+                      className="rounded-lg border border-white/20 bg-neutral-900 px-2.5 py-1.5 text-xs text-white outline-none"
+                    >
+                      <option value="">Original</option>
+                      <option value="15">15 KB</option>
+                      <option value="30">30 KB</option>
+                      <option value="50">50 KB</option>
+                      <option value="70">70 KB</option>
+                      <option value="100">100 KB</option>
+                      <option value="200">200 KB</option>
+                      <option value="500">500 KB</option>
+                      <option value="custom">Custom KB</option>
+                    </select>
+                  </SettingRow>
+
+                  {currentSettings.convertSizePreset === 'custom' && (
+                    <SettingRow label="Custom KB" side={sidebarSide}>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={currentSettings.convertCustomKb}
+                        onChange={(e) => updateSettings({ convertCustomKb: e.target.value })}
+                        className="no-spinners w-24 rounded-lg border border-white/20 bg-black/35 px-2.5 py-1.5 text-center text-xs text-white outline-none"
+                      />
+                    </SettingRow>
+                  )}
+                </SidebarSection>
               </>
             )}
 

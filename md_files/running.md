@@ -104,3 +104,7 @@
   - Updated `Convert` in `ImageToolEditor.jsx` & `imageProcessor.js` to a 5-row × 2-column format grid with top-right hover `Info` (`i`) tooltips explaining each format's purpose.
   - Added per-image `settingsByKey` + `Select All` / `Individual Mode` toggle (clicking any image row targets only that image), plus a matching white `Download` button on the right side of every image row.
   - Verified `npm test` (10/10 passed), `npm run lint` (0 errors, 0 warnings), and `npm run build` (exit 0).
+- 2026-12-05 (Larger Squares, Sectioned Sidebar & Responsive Smartphone/Laptop Adaptation):
+  - Enlarged square tool tiles (`max-w-[165px]` mobile, `sm:max-w-[210px]` tablet, `lg:max-w-[260px]` laptop/desktop) in `CategoryWorkspace.jsx`.
+  - Expanded sidebar (`md:w-[37%]`, `md:max-w-[430px]`), added `SidebarSection` grouping, larger format tiles (`h-14`) & sliders (`w-24 sm:w-28`), and responsive vertical stacking on smartphones (`max-h-[44vh]` previews + `max-h-[46vh]` controls) vs side-by-side on laptop/desktop.
+  - Verified `npm test` (10/10 passed), `npm run lint` (0 errors, 0 warnings), and `npm run build` (exit 0).

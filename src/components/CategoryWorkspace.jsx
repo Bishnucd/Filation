@@ -305,8 +305,8 @@ export default function CategoryWorkspace({
               </div>
             </div>
           ) : (
-            <div className="flex h-full items-center justify-center overflow-y-auto">
-              <div className="grid w-full max-w-6xl grid-cols-2 place-items-center gap-5 sm:grid-cols-3 lg:grid-cols-5">
+            <div className="flex h-full items-center justify-center overflow-y-auto py-2">
+              <div className="grid w-full max-w-7xl grid-cols-2 place-items-center gap-3.5 sm:grid-cols-3 sm:gap-5 lg:grid-cols-5 lg:gap-6">
                 {category.tools.map((tool) => (
                   <div
                     key={tool.id}
@@ -316,7 +316,7 @@ export default function CategoryWorkspace({
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') setSelectedTool(tool);
                     }}
-                    className="group relative flex aspect-square w-full max-w-[220px] cursor-pointer items-center justify-center rounded-3xl border border-white/20 bg-white/10 p-5 text-center transition-all duration-200 hover:-translate-y-1 hover:border-white/40 hover:bg-white/15"
+                    className="group relative flex aspect-square w-full max-w-[165px] cursor-pointer items-center justify-center rounded-3xl border border-white/20 bg-white/10 p-4 text-center transition-all duration-200 hover:-translate-y-1 hover:border-white/40 hover:bg-white/15 sm:max-w-[210px] md:p-6 lg:max-w-[260px]"
                   >
                     {/* Top-Right Hover Info Icon */}
                     <div
@@ -328,7 +328,7 @@ export default function CategoryWorkspace({
                         aria-label={`About ${tool.name}`}
                         className="p-0.5 text-white/45 transition-colors hover:text-white focus:outline-none"
                       >
-                        <Info className="h-4 w-4" />
+                        <Info className="h-4 w-4 sm:h-5 sm:w-5" />
                       </button>
                       <div className="pointer-events-none absolute right-0 top-full z-50 mt-1.5 w-52 rounded-xl border border-white/20 bg-neutral-900/95 p-3 text-left text-xs leading-relaxed text-white/90 opacity-0 shadow-2xl backdrop-blur-md transition-opacity duration-150 group-hover/info:opacity-100 group-focus-within/info:opacity-100">
                         <p className="mb-1 font-semibold text-white">{tool.name}</p>
@@ -336,7 +336,7 @@ export default function CategoryWorkspace({
                       </div>
                     </div>
 
-                    <h3 className="text-lg font-semibold tracking-tight text-white md:text-xl">
+                    <h3 className="text-base font-semibold tracking-tight text-white sm:text-lg md:text-xl lg:text-2xl">
                       {tool.shortName}
                     </h3>
                   </div>

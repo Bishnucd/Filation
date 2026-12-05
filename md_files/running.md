@@ -146,3 +146,9 @@
     - Added `Split` / `Merge` mode toggle with draggable cards, position-number shuffle input, and remove button for all `Split / Merge` tools (`ebook-split`, `ppt-split`, `txt-split`, `data-split`, `sheet-split`, `doc-split`).
     - Added synchronized slider + `no-spinners` numeric inputs for `Target KB` (`ebook-optimize`, `ppt-compress`, `doc-compress`), `Max Lines/Rows`, `Font Size` + `Sample Text` (`font-preview`), and `Title`/`Author` (`ebook-meta`).
   - Verified `npm test` (11/11 passed), `npm run lint` (0 errors), and `npm run build` (exit 0).
+- 2026-12-05 (Node.js Backend & Server-Side PDF->DOCX Layout Engine):
+  - Created `server/pngEncoder.js` (zero-dependency pure-Node `zlib` PNG encoder for embedded images and solid-color vector layers).
+  - Created `server/pdfLayoutEngine.js` (Node.js server-side PDF-to-DOCX layout engine using `pdfjs-dist/legacy/build/pdf.mjs` + `docx` with vector rectangles/lines, CTM-positioned embedded images, ink color tracking, `letterSpacingPt`/`characterSpacing`, `scalePct`, and `FrameAnchorType.PAGE` editable Word frames).
+  - Created `server/index.js` (`GET /api/health`, `POST /api/pdf/to-docx` up to 50 MB) and `scripts/dev-all.mjs`.
+  - Updated `src/utils/pdfProcessor.js` (`convertPdfToFormat('docx')` calls `/api/pdf/to-docx` first with automatic in-browser fallback), `vite.config.ts` (`/api` proxy to `http://127.0.0.1:3001`), `package.json` (`dev`, `dev:client`, `server`), `eslint.config.js` (Node globals for `server/` and `scripts/`), and `src/tests/allTools.test.js` (added backend layout engine test).
+  - Verified `npm test` (12/12 passed), `npm run lint` (0 errors), and `npm run build` (exit 0).

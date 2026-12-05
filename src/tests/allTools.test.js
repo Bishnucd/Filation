@@ -312,4 +312,24 @@ describe('PDF Studio (pdf-lib, docx, jszip)', async () => {
     expect(wmRes.ext).toBe('pdf');
     expect((await wmRes.blob.text()).startsWith('%PDF-')).toBe(true);
   });
+
+  it('runs server-side PDF-to-DOCX layout engine with vector shapes and text frames', async () => {
+    const { PDFDocument, rgb, StandardFonts } = await import('pdf-lib');
+    const { convertPdfBytesToDocxOnServer } = await import('../../server/pdfLayoutEngine.js');
+    const doc = await PDFDocument.create();
+    const page = doc.addPage([595, 842]);
+    const font = await doc.embedFont(StandardFonts.HelveticaBold);
+    page.drawRectangle({ x: 40, y: 740, width: 515, height: 40, color: rgb(0.1, 0.3, 0.7) });
+    page.drawText('INVOICE #101', { x: 50, y: 752, size: 18, font, color: rgb(1, 1, 1) });
+    page.drawLine({ start: { x: 40, y: 720 }, end: { x: 555, y: 720 }, thickness: 2, color: rgb(0.2, 0.2, 0.2) });
+    const bytes = await doc.save();
+
+    const { docxBuffer, previewPages } = await convertPdfBytesToDocxOnServer(bytes);
+    expect(docxBuffer[0]).toBe(0x50); // 'P'
+    expect(docxBuffer[1]).toBe(0x4b); // 'K'
+    expect(previewPages).toHaveLength(1);
+    expect(previewPages[0].vectorRects.length).toBeGreaterThanOrEqual(1);
+    expect(previewPages[0].vectorLines.length).toBeGreaterThanOrEqual(1);
+    expect(previewPages[0].text).toContain('INVOICE #101');
+  });
 });

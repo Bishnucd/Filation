@@ -13,6 +13,12 @@ export default defineConfig({
     host: 'localhost',
     port: 5173,
     open: true,
+    proxy: {
+      '/api': {
+        target: 'http://127.0.0.1:3001',
+        changeOrigin: true,
+      },
+    },
   },
   test: {
     includeSource: ['src/**/*.{js,ts}'],

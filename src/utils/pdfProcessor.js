@@ -457,6 +457,51 @@ export async function convertPdfToFormat(file, pages, targetExt) {
   const fullText = pages.map((p) => `--- Page ${p.pageNumber} ---\n${p.text || '(Visual Page)'}`).join('\n\n');
 
   if (targetExt === 'docx') {
+    if (typeof fetch === 'function' && typeof file?.arrayBuffer === 'function') {
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 10000);
+        const pdfBytes = await file.arrayBuffer();
+        const resp = await fetch('/api/pdf/to-docx', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/octet-stream',
+            'X-File-Name': encodeURIComponent(file.name || 'document.pdf'),
+          },
+          body: pdfBytes,
+          signal: controller.signal,
+        });
+        clearTimeout(timer);
+        if (resp.ok) {
+          const data = await resp.json();
+          if (data?.docxBase64) {
+            const binary = atob(data.docxBase64);
+            const docxBytes = new Uint8Array(binary.length);
+            for (let i = 0; i < binary.length; i += 1) {
+              docxBytes[i] = binary.charCodeAt(i);
+            }
+            const mergedPreviewPages = (data.previewPages || pages).map((sp, idx) => ({
+              ...(pages[idx] || {}),
+              ...sp,
+              dataUrl: pages[idx]?.dataUrl || sp.dataUrl,
+            }));
+            return {
+              blob: new Blob([docxBytes], {
+                type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+              }),
+              ext: 'docx',
+              previewPages: mergedPreviewPages,
+              previewText: fullText,
+              previewKind: 'docx',
+              engine: data.engine || 'node-layout-v1',
+            };
+          }
+        }
+      } catch {
+        // Backend not running or timed out — seamlessly fall back to in-browser engine
+      }
+    }
+
     const sections = pages.map((p) => {
       const pageWPt = p.pageWPt || Math.round((p.width || 744) / 1.25);
       const pageHPt = p.pageHPt || Math.round((p.height || 1052) / 1.25);

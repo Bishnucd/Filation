@@ -30,4 +30,10 @@ export default [
       'no-unused-vars': ['warn', { varsIgnorePattern: 'React' }],
     },
   },
+  {
+    files: ['server/**/*.{js,mjs}', 'scripts/**/*.{js,mjs}'],
+    languageOptions: {
+      globals: globals.node,
+    },
+  },
 ];

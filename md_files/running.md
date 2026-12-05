@@ -95,3 +95,7 @@
   - Added individual `Save` download button on every image row alongside `Download All`.
   - Added synchronized numeric inputs beside every slider (`SliderWithInput`), centered Crop Zoom at `0` (`-100..+100`), and added Target KB control across tools.
   - Verified `npm test` (10/10 passed), `npm run lint` (0 errors, 0 warnings), and `npm run build` (exit 0).
+- 2026-12-05 (Square Tool Tiles & Switchable Left/Right Options Sidebar):
+  - Updated `CategoryWorkspace.jsx` tool buttons to centered `aspect-square` tiles (`max-w-[165px]`).
+  - Rebuilt `ImageToolEditor.jsx` into a ~68% image preview area + ~32% switchable Left/Right options sidebar (`PanelLeft`/`PanelRight` toggle) with directional `SettingRow` alignment (sidebar on Right -> labels right, controls left; sidebar on Left -> labels left, controls right).
+  - Verified `npm test` (10/10 passed), `npm run lint` (0 errors, 0 warnings), and `npm run build` (exit 0).

@@ -305,41 +305,43 @@ export default function CategoryWorkspace({
               </div>
             </div>
           ) : (
-            <div className="grid h-full grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-              {category.tools.map((tool) => (
-                <div
-                  key={tool.id}
-                  onClick={() => setSelectedTool(tool)}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') setSelectedTool(tool);
-                  }}
-                  className="group relative flex cursor-pointer items-center justify-center rounded-2xl border border-white/15 bg-white/5 p-4 text-center transition-all duration-200 hover:-translate-y-0.5 hover:border-white/35 hover:bg-white/15"
-                >
-                  {/* Top-Right Hover Info Icon */}
+            <div className="flex h-full items-center justify-center overflow-y-auto">
+              <div className="grid w-full max-w-4xl grid-cols-2 place-items-center gap-4 sm:grid-cols-3 lg:grid-cols-5">
+                {category.tools.map((tool) => (
                   <div
-                    className="group/info absolute right-2.5 top-2.5 z-20"
-                    onClick={(e) => e.stopPropagation()}
+                    key={tool.id}
+                    onClick={() => setSelectedTool(tool)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') setSelectedTool(tool);
+                    }}
+                    className="group relative flex aspect-square w-full max-w-[165px] cursor-pointer items-center justify-center rounded-2xl border border-white/15 bg-white/5 p-4 text-center transition-all duration-200 hover:-translate-y-0.5 hover:border-white/35 hover:bg-white/15"
                   >
-                    <button
-                      type="button"
-                      aria-label={`About ${tool.name}`}
-                      className="p-0.5 text-white/45 transition-colors hover:text-white focus:outline-none"
+                    {/* Top-Right Hover Info Icon */}
+                    <div
+                      className="group/info absolute right-2.5 top-2.5 z-20"
+                      onClick={(e) => e.stopPropagation()}
                     >
-                      <Info className="h-4 w-4" />
-                    </button>
-                    <div className="pointer-events-none absolute right-0 top-full z-50 mt-1.5 w-52 rounded-xl border border-white/20 bg-neutral-900/95 p-3 text-left text-xs leading-relaxed text-white/90 opacity-0 shadow-2xl backdrop-blur-md transition-opacity duration-150 group-hover/info:opacity-100 group-focus-within/info:opacity-100">
-                      <p className="mb-1 font-semibold text-white">{tool.name}</p>
-                      <p className="text-white/75">{tool.description}</p>
+                      <button
+                        type="button"
+                        aria-label={`About ${tool.name}`}
+                        className="p-0.5 text-white/45 transition-colors hover:text-white focus:outline-none"
+                      >
+                        <Info className="h-4 w-4" />
+                      </button>
+                      <div className="pointer-events-none absolute right-0 top-full z-50 mt-1.5 w-52 rounded-xl border border-white/20 bg-neutral-900/95 p-3 text-left text-xs leading-relaxed text-white/90 opacity-0 shadow-2xl backdrop-blur-md transition-opacity duration-150 group-hover/info:opacity-100 group-focus-within/info:opacity-100">
+                        <p className="mb-1 font-semibold text-white">{tool.name}</p>
+                        <p className="text-white/75">{tool.description}</p>
+                      </div>
                     </div>
-                  </div>
 
-                  <h3 className="text-base font-semibold tracking-tight text-white md:text-lg">
-                    {tool.shortName}
-                  </h3>
-                </div>
-              ))}
+                    <h3 className="text-base font-semibold tracking-tight text-white md:text-lg">
+                      {tool.shortName}
+                    </h3>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
         </div>

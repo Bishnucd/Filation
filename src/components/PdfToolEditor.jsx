@@ -459,75 +459,81 @@ export default function PdfToolEditor({ tool, files, onResetFile }) {
                               key={p.pageNumber}
                               className="relative overflow-hidden rounded border border-slate-300 bg-white p-2 text-slate-900"
                             >
-                              {out.previewKind === 'docx' ? (
-                                <div className="space-y-1.5 p-2 text-slate-800">
-                                  {(p.structuredLines || []).map((line, lIdx) =>
-                                    line.cells?.length > 1 ? (
-                                      <div
-                                        key={lIdx}
-                                        className="grid gap-1 border border-slate-300 bg-slate-50 p-1 text-[10px]"
-                                        style={{ gridTemplateColumns: `repeat(${line.cells.length}, minmax(0, 1fr))` }}
-                                      >
-                                        {line.cells.map((cellRuns, cIdx) => (
-                                          <span key={cIdx} className="border-r border-slate-200 px-1 last:border-r-0">
-                                            {Array.isArray(cellRuns)
-                                              ? cellRuns.map((r, rIdx) => (
-                                                  <span
-                                                    key={rIdx}
-                                                    style={{
-                                                      fontFamily: r.fontFamily,
-                                                      fontWeight: r.isBold ? 700 : 400,
-                                                      fontStyle: r.isItalic ? 'italic' : 'normal',
-                                                      color: `#${r.color || '111827'}`,
-                                                    }}
-                                                  >
-                                                    {r.str}
-                                                  </span>
-                                                ))
-                                              : String(cellRuns)}
-                                          </span>
-                                        ))}
-                                      </div>
-                                    ) : (
-                                      <p
-                                        key={lIdx}
-                                        className="leading-snug whitespace-pre-wrap"
-                                        style={{ marginLeft: `${line.leftIndentPct || 0}%` }}
-                                      >
-                                        {(line.runs || [{ str: line.text, fontSize: line.fontSize, fontFamily: line.fontFamily, isBold: line.isBold }]).map((r, rIdx) => (
-                                          <span
-                                            key={rIdx}
-                                            style={{
-                                              fontFamily: r.fontFamily || 'Calibri',
-                                              fontSize: `${Math.min(18, Math.max(9, (r.fontSize || 11) * 0.85))}px`,
-                                              fontWeight: r.isBold || (r.fontSize && r.fontSize >= 15) ? 700 : 400,
-                                              fontStyle: r.isItalic ? 'italic' : 'normal',
-                                              color: `#${r.color || '111827'}`,
-                                            }}
-                                          >
-                                            {r.str}
-                                          </span>
-                                        ))}
-                                      </p>
-                                    )
-                                  )}
-                                  {(p.embeddedImages || []).map((em, eIdx) => (
-                                    <img
-                                      key={eIdx}
-                                      src={em.dataUrl}
-                                      alt={`Embedded visual ${eIdx + 1}`}
-                                      className="my-1.5 max-h-32 rounded border border-slate-200 object-contain"
-                                    />
-                                  ))}
-                                  {(!p.structuredLines || p.structuredLines.length === 0) && !(p.embeddedImages || []).length && (
+                              {out.previewKind === 'docx' ? (() => {
+                                const pageWPt = p.pageWPt || Math.round((p.width || 744) / 1.25);
+                                const pageHPt = p.pageHPt || Math.round((p.height || 1052) / 1.25);
+                                const hasCoords = (p.structuredLines || []).some((l) => typeof l.topYPt === 'number');
+                                if (!p.structuredLines?.length && !(p.embeddedImages || []).length) {
+                                  return (
                                     <img
                                       src={p.dataUrl}
                                       alt={`Converted Page ${p.pageNumber}`}
                                       className="w-full rounded border border-slate-200 object-contain"
                                     />
-                                  )}
-                                </div>
-                              ) : out.previewKind === 'html' ? (
+                                  );
+                                }
+                                return (
+                                  <div
+                                    className="relative w-full overflow-hidden bg-white text-slate-900"
+                                    style={{
+                                      aspectRatio: `${pageWPt} / ${pageHPt}`,
+                                      containerType: 'inline-size',
+                                    }}
+                                  >
+                                    {(p.embeddedImages || []).map((em, eIdx) => (
+                                      <img
+                                        key={`img-${eIdx}`}
+                                        src={em.dataUrl}
+                                        alt={`Embedded visual ${eIdx + 1}`}
+                                        className="pointer-events-none absolute object-contain"
+                                        style={{
+                                          left: `${((em.xPt || 0) / pageWPt) * 100}%`,
+                                          top: `${((em.topYPt || 0) / pageHPt) * 100}%`,
+                                          width: `${((em.wPt || em.width) / pageWPt) * 100}%`,
+                                          height: `${((em.hPt || em.height) / pageHPt) * 100}%`,
+                                        }}
+                                      />
+                                    ))}
+                                    {(p.structuredLines || []).map((line, lIdx) => {
+                                      const segs = line.segments?.length
+                                        ? line.segments
+                                        : [{ xPt: line.leftIndentPt || 0, runs: line.runs || [{ str: line.text, fontSize: line.fontSize, fontFamily: line.fontFamily, isBold: line.isBold }] }];
+                                      const topPct = hasCoords
+                                        ? `${((line.topYPt || 0) / pageHPt) * 100}%`
+                                        : undefined;
+                                      return segs.map((seg, sIdx) => (
+                                        <div
+                                          key={`${lIdx}-${sIdx}`}
+                                          className={hasCoords ? 'absolute whitespace-pre leading-none' : 'whitespace-pre-wrap leading-snug'}
+                                          style={{
+                                            left: hasCoords ? `${((seg.xPt || 0) / pageWPt) * 100}%` : undefined,
+                                            top: topPct,
+                                            marginLeft: !hasCoords ? `${line.leftIndentPct || 0}%` : undefined,
+                                          }}
+                                        >
+                                          {(seg.runs || []).map((r, rIdx) => (
+                                            <span
+                                              key={rIdx}
+                                              style={{
+                                                fontFamily: r.fontFamily || 'Calibri',
+                                                fontSize: `${(((r.fontSize || 11) / pageWPt) * 100).toFixed(3)}cqw`,
+                                                letterSpacing: r.letterSpacingPt
+                                                  ? `${((r.letterSpacingPt / pageWPt) * 100).toFixed(3)}cqw`
+                                                  : undefined,
+                                                fontWeight: r.isBold ? 700 : 400,
+                                                fontStyle: r.isItalic ? 'italic' : 'normal',
+                                                color: `#${r.color || '111827'}`,
+                                              }}
+                                            >
+                                              {r.str}
+                                            </span>
+                                          ))}
+                                        </div>
+                                      ));
+                                    })}
+                                  </div>
+                                );
+                              })() : out.previewKind === 'html' ? (
                                 <>
                                   {p.text && (
                                     <pre className="mb-2 whitespace-pre-wrap font-sans text-[11px] leading-snug text-slate-800">

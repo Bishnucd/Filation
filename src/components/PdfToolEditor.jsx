@@ -460,7 +460,7 @@ export default function PdfToolEditor({ tool, files, onResetFile }) {
                               className="relative overflow-hidden rounded border border-slate-300 bg-white p-2 text-slate-900"
                             >
                               {out.previewKind === 'docx' ? (
-                                <div className="space-y-1.5 p-2 font-sans text-slate-800">
+                                <div className="space-y-1.5 p-2 text-slate-800">
                                   {(p.structuredLines || []).map((line, lIdx) =>
                                     line.cells?.length > 1 ? (
                                       <div
@@ -468,23 +468,58 @@ export default function PdfToolEditor({ tool, files, onResetFile }) {
                                         className="grid gap-1 border border-slate-300 bg-slate-50 p-1 text-[10px]"
                                         style={{ gridTemplateColumns: `repeat(${line.cells.length}, minmax(0, 1fr))` }}
                                       >
-                                        {line.cells.map((cell, cIdx) => (
+                                        {line.cells.map((cellRuns, cIdx) => (
                                           <span key={cIdx} className="border-r border-slate-200 px-1 last:border-r-0">
-                                            {cell}
+                                            {Array.isArray(cellRuns)
+                                              ? cellRuns.map((r, rIdx) => (
+                                                  <span
+                                                    key={rIdx}
+                                                    style={{
+                                                      fontFamily: r.fontFamily,
+                                                      fontWeight: r.isBold ? 700 : 400,
+                                                      fontStyle: r.isItalic ? 'italic' : 'normal',
+                                                      color: `#${r.color || '111827'}`,
+                                                    }}
+                                                  >
+                                                    {r.str}
+                                                  </span>
+                                                ))
+                                              : String(cellRuns)}
                                           </span>
                                         ))}
                                       </div>
                                     ) : (
                                       <p
                                         key={lIdx}
-                                        className={`${line.isBold || line.fontSize >= 15 ? 'font-bold' : ''} leading-snug`}
-                                        style={{ fontSize: `${Math.min(18, Math.max(10, line.fontSize * 0.85))}px` }}
+                                        className="leading-snug whitespace-pre-wrap"
+                                        style={{ marginLeft: `${line.leftIndentPct || 0}%` }}
                                       >
-                                        {line.text}
+                                        {(line.runs || [{ str: line.text, fontSize: line.fontSize, fontFamily: line.fontFamily, isBold: line.isBold }]).map((r, rIdx) => (
+                                          <span
+                                            key={rIdx}
+                                            style={{
+                                              fontFamily: r.fontFamily || 'Calibri',
+                                              fontSize: `${Math.min(18, Math.max(9, (r.fontSize || 11) * 0.85))}px`,
+                                              fontWeight: r.isBold || (r.fontSize && r.fontSize >= 15) ? 700 : 400,
+                                              fontStyle: r.isItalic ? 'italic' : 'normal',
+                                              color: `#${r.color || '111827'}`,
+                                            }}
+                                          >
+                                            {r.str}
+                                          </span>
+                                        ))}
                                       </p>
                                     )
                                   )}
-                                  {(!p.structuredLines || p.structuredLines.length === 0) && (
+                                  {(p.embeddedImages || []).map((em, eIdx) => (
+                                    <img
+                                      key={eIdx}
+                                      src={em.dataUrl}
+                                      alt={`Embedded visual ${eIdx + 1}`}
+                                      className="my-1.5 max-h-32 rounded border border-slate-200 object-contain"
+                                    />
+                                  ))}
+                                  {(!p.structuredLines || p.structuredLines.length === 0) && !(p.embeddedImages || []).length && (
                                     <img
                                       src={p.dataUrl}
                                       alt={`Converted Page ${p.pageNumber}`}

@@ -127,3 +127,7 @@
   - Fixed `watermarkPdfFile` Y-axis coordinates + added Color selector, and added instant live CSS watermark/redaction overlay preview in `PdfToolEditor.jsx` so sidebar edits reflect immediately.
   - Added full OCR options (`Language`, `Output Format` TXT/JSON, `Layout`, `Cleanup`) in `PdfToolEditor.jsx`.
   - Verified `npm test` (11/11 passed), `npm run lint` (0 errors, 0 warnings), and `npm run build` (exit 0).
+- 2026-12-05 (PDF->DOCX Exact Font, Spacing, Color & Embedded Image Fidelity):
+  - Updated `src/utils/pdfProcessor.js` (`mapPdfFontFamily`, `sampleTextColorHex`, 2pt `yBucket` line grouping using `item.width`, and `page.getOperatorList()` + `page.objs.get()` extraction into `embeddedImages`) so zero words are dropped and `convertPdfToFormat('docx')` emits per-run `TextRun`s (`font`, `size`, `bold`, `italics`, `color`), `indent`, bordered `Table`s, and individual embedded `ImageRun`s.
+  - Updated `src/components/PdfToolEditor.jsx` `docx` preview to render styled per-run spans (`fontFamily`, `fontSize`, `fontWeight`, `fontStyle`, `color`, `marginLeft`), bordered multi-column grids, and `embeddedImages`.
+  - Verified `npm test` (11/11 passed), `npm run lint` (0 errors, 0 warnings), and `npm run build` (exit 0).

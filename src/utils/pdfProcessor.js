@@ -44,7 +44,45 @@ export const PDF_COMPRESS_OPTIONS = [
 ];
 
 /**
- * Renders every page of a PDF file to canvas data URLs and extracts structured text lines.
+ * Maps a PDF.js font name/style to a clean Word-compatible font family.
+ */
+function mapPdfFontFamily(fontName = '', styleFamily = '') {
+  const combined = `${fontName} ${styleFamily}`.toLowerCase();
+  if (/courier|mono|consola|code/.test(combined)) return 'Courier New';
+  if (/times|serif|georgia|garamond|cambria/.test(combined)) return 'Times New Roman';
+  if (/arial|helvetica/.test(combined)) return 'Arial';
+  return 'Calibri';
+}
+
+/**
+ * Samples the dominant foreground text color at a PDF item's canvas coordinates.
+ */
+function sampleTextColorHex(ctx, canvasX, canvasY, canvasW, canvasH) {
+  try {
+    const sx = Math.max(0, Math.min(canvasW - 4, Math.round(canvasX)));
+    const sy = Math.max(0, Math.min(canvasH - 4, Math.round(canvasY)));
+    const data = ctx.getImageData(sx, sy, 4, 4).data;
+    let bestHex = '111827';
+    let darkest = 999;
+    for (let i = 0; i < data.length; i += 4) {
+      const lum = data[i] + data[i + 1] + data[i + 2];
+      // Pick the darkest/most saturated ink pixel (ignore white background)
+      if (data[i + 3] > 128 && lum < 680 && lum < darkest) {
+        darkest = lum;
+        bestHex = [data[i], data[i + 1], data[i + 2]]
+          .map((v) => v.toString(16).padStart(2, '0'))
+          .join('');
+      }
+    }
+    return bestHex;
+  } catch {
+    return '111827';
+  }
+}
+
+/**
+ * Renders every page of a PDF file to canvas data URLs and extracts exact styled runs,
+ * spacing, colors, and embedded images.
  */
 export async function renderPdfPages(file, scale = 1.25) {
   const bytes = new Uint8Array(await file.arrayBuffer());
@@ -58,25 +96,81 @@ export async function renderPdfPages(file, scale = 1.25) {
     const canvas = document.createElement('canvas');
     canvas.width = Math.round(viewport.width);
     canvas.height = Math.round(viewport.height);
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
     await page.render({ canvasContext: ctx, viewport }).promise;
     const dataUrl = canvas.toDataURL('image/png');
 
-    // Group text items by vertical Y coordinate into structured lines with font size, bold & column detection
+    // Extract individual embedded raster images from PDF operator list (not whole-page screenshots)
+    const embeddedImages = [];
+    try {
+      const opList = await page.getOperatorList();
+      const seenImgs = new Set();
+      for (let i = 0; i < opList.fnArray.length; i += 1) {
+        if (opList.fnArray[i] === pdfjsLib.OPS.paintImageXObject && opList.argsArray[i]?.[0]) {
+          const imgName = opList.argsArray[i][0];
+          if (seenImgs.has(imgName)) continue;
+          seenImgs.add(imgName);
+          const imgObj = page.objs.has(imgName) ? page.objs.get(imgName) : null;
+          if (imgObj && imgObj.width && imgObj.height && imgObj.data) {
+            const ic = document.createElement('canvas');
+            ic.width = imgObj.width;
+            ic.height = imgObj.height;
+            const ictx = ic.getContext('2d');
+            const imgData = ictx.createImageData(imgObj.width, imgObj.height);
+            if (imgObj.data.length === imgObj.width * imgObj.height * 4) {
+              imgData.data.set(imgObj.data);
+            } else if (imgObj.data.length === imgObj.width * imgObj.height * 3) {
+              for (let s = 0, d = 0; s < imgObj.data.length; s += 3, d += 4) {
+                imgData.data[d] = imgObj.data[s];
+                imgData.data[d + 1] = imgObj.data[s + 1];
+                imgData.data[d + 2] = imgObj.data[s + 2];
+                imgData.data[d + 3] = 255;
+              }
+            }
+            ictx.putImageData(imgData, 0, 0);
+            embeddedImages.push({
+              width: imgObj.width,
+              height: imgObj.height,
+              dataUrl: ic.toDataURL('image/png'),
+            });
+          }
+        }
+      }
+    } catch {
+      // Ignore operator list extraction errors on unusual PDFs
+    }
+
+    // Group text items by vertical Y coordinate with fine 2pt tolerance so zero words are dropped
     const textContent = await page.getTextContent();
     const linesMap = new Map();
+    const pageW = viewport.width / scale;
+
     textContent.items.forEach((item) => {
-      if (!item.str || !item.str.trim()) return;
-      const y = Math.round((item.transform?.[5] ?? 0) / 4) * 4;
+      if (item.str === undefined || item.str === '') return;
+      if (!item.str.trim() && !item.width) return;
+      const tx = item.transform?.[4] ?? 0;
+      const ty = item.transform?.[5] ?? 0;
+      const yBucket = Math.round(ty / 2) * 2;
       const fontSize = Math.max(8, Math.round(Math.hypot(item.transform?.[0] ?? 11, item.transform?.[1] ?? 0)));
+      const styleObj = textContent.styles?.[item.fontName];
+      const fontFamily = mapPdfFontFamily(item.fontName, styleObj?.fontFamily);
       const isBold = /bold|black|heavy|semibold/i.test(item.fontName || '');
-      if (!linesMap.has(y)) linesMap.set(y, []);
-      linesMap.get(y).push({
-        x: item.transform?.[4] ?? 0,
+      const isItalic = /italic|oblique/i.test(item.fontName || '');
+
+      const [cx, cy] = viewport.convertToViewportPoint(tx + 2, ty + fontSize * 0.35);
+      const color = sampleTextColorHex(ctx, cx, cy, canvas.width, canvas.height);
+
+      if (!linesMap.has(yBucket)) linesMap.set(yBucket, []);
+      linesMap.get(yBucket).push({
+        x: tx,
+        width: item.width || item.str.length * fontSize * 0.48,
         str: item.str,
         fontSize,
+        fontFamily,
         isBold,
+        isItalic,
+        color,
       });
     });
 
@@ -84,25 +178,37 @@ export async function renderPdfPages(file, scale = 1.25) {
       .sort((a, b) => b[0] - a[0])
       .map(([, items]) => {
         const sorted = items.sort((a, b) => a.x - b.x);
-        // Detect multi-column cells separated by large horizontal gaps (> 28pt)
+        const leftIndentPt = Math.max(0, Math.round(sorted[0]?.x ?? 0));
         const cells = [];
-        let current = '';
+        let cellRuns = [];
         let prevEnd = null;
-        sorted.forEach((it) => {
-          if (prevEnd !== null && it.x - prevEnd > 28) {
-            if (current.trim()) cells.push(current.trim());
-            current = it.str;
-          } else {
-            current = current ? `${current} ${it.str}` : it.str;
-          }
-          prevEnd = it.x + it.str.length * (it.fontSize * 0.45);
-        });
-        if (current.trim()) cells.push(current.trim());
 
+        sorted.forEach((it) => {
+          const gap = prevEnd !== null ? it.x - prevEnd : 0;
+          if (prevEnd !== null && gap > 28) {
+            if (cellRuns.length) cells.push(cellRuns);
+            cellRuns = [it];
+          } else {
+            if (prevEnd !== null && gap > 2 && cellRuns.length) {
+              const spaces = Math.min(8, Math.max(1, Math.round(gap / (it.fontSize * 0.28))));
+              cellRuns.push({ ...it, str: ' '.repeat(spaces) + it.str });
+            } else {
+              cellRuns.push(it);
+            }
+          }
+          prevEnd = it.x + it.width;
+        });
+        if (cellRuns.length) cells.push(cellRuns);
+
+        const allRuns = cells.flat();
         return {
-          text: sorted.map((i) => i.str).join(' ').trim(),
+          text: sorted.map((i) => i.str).join(' ').replace(/\s+/g, ' ').trim(),
+          runs: allRuns,
           cells,
+          leftIndentPct: Math.min(45, Math.round((leftIndentPt / Math.max(1, pageW)) * 100)),
+          leftIndentPt,
           fontSize: sorted[0]?.fontSize || 11,
+          fontFamily: sorted[0]?.fontFamily || 'Calibri',
           isBold: sorted.some((i) => i.isBold),
         };
       })
@@ -115,6 +221,7 @@ export async function renderPdfPages(file, scale = 1.25) {
       width: canvas.width,
       height: canvas.height,
       dataUrl,
+      embeddedImages,
       lines,
       structuredLines,
       text: lines.join('\n'),
@@ -143,9 +250,25 @@ export async function convertPdfToFormat(file, pages, targetExt) {
 
   if (targetExt === 'docx') {
     const sections = pages.map((p) => {
-      const sLines = p.structuredLines || p.lines.map((t) => ({ text: t, cells: [t], fontSize: 11, isBold: false }));
+      const sLines = p.structuredLines || p.lines.map((t) => ({
+        text: t,
+        runs: [{ str: t, fontSize: 11, fontFamily: 'Calibri', isBold: false, isItalic: false, color: '111827' }],
+        cells: [[{ str: t, fontSize: 11, fontFamily: 'Calibri', isBold: false, isItalic: false, color: '111827' }]],
+        leftIndentPt: 0,
+        leftIndentPct: 0,
+      }));
       const children = [];
       let tableBuffer = [];
+
+      const toTextRun = (r) =>
+        new TextRun({
+          text: r.str,
+          font: r.fontFamily || 'Calibri',
+          size: Math.min(56, Math.max(16, (r.fontSize || 11) * 2)),
+          bold: Boolean(r.isBold || (r.fontSize && r.fontSize >= 15)),
+          italics: Boolean(r.isItalic),
+          color: r.color || '111827',
+        });
 
       const flushTable = () => {
         if (!tableBuffer.length) return;
@@ -156,21 +279,21 @@ export async function convertPdfToFormat(file, pages, targetExt) {
             rows: tableBuffer.map(
               (row) =>
                 new TableRow({
-                  children: Array.from({ length: maxCols }).map((_, cIdx) => (
-                    new TableCell({
+                  children: Array.from({ length: maxCols }).map((_, cIdx) => {
+                    const cellRuns = row[cIdx];
+                    const runList = Array.isArray(cellRuns)
+                      ? cellRuns.map(toTextRun)
+                      : [new TextRun({ text: String(cellRuns || ''), size: 20 })];
+                    return new TableCell({
                       borders: {
-                        top: { style: BorderStyle.SINGLE, size: 4, color: '94A3B8' },
-                        bottom: { style: BorderStyle.SINGLE, size: 4, color: '94A3B8' },
-                        left: { style: BorderStyle.SINGLE, size: 4, color: '94A3B8' },
-                        right: { style: BorderStyle.SINGLE, size: 4, color: '94A3B8' },
+                        top: { style: BorderStyle.SINGLE, size: 4, color: 'CBD5E1' },
+                        bottom: { style: BorderStyle.SINGLE, size: 4, color: 'CBD5E1' },
+                        left: { style: BorderStyle.SINGLE, size: 4, color: 'CBD5E1' },
+                        right: { style: BorderStyle.SINGLE, size: 4, color: 'CBD5E1' },
                       },
-                      children: [
-                        new Paragraph({
-                          children: [new TextRun({ text: row[cIdx] || '', size: 20 })],
-                        }),
-                      ],
-                    })
-                  )),
+                      children: [new Paragraph({ children: runList })],
+                    });
+                  }),
                 })
             ),
           })
@@ -183,15 +306,13 @@ export async function convertPdfToFormat(file, pages, targetExt) {
           tableBuffer.push(line.cells);
         } else {
           flushTable();
+          const runs = line.runs?.length
+            ? line.runs.map(toTextRun)
+            : [new TextRun({ text: line.text, size: 22 })];
           children.push(
             new Paragraph({
-              children: [
-                new TextRun({
-                  text: line.text,
-                  size: Math.min(48, Math.max(18, line.fontSize * 2)),
-                  bold: line.isBold || line.fontSize >= 15,
-                }),
-              ],
+              children: runs,
+              indent: line.leftIndentPt > 20 ? { left: Math.min(4000, line.leftIndentPt * 14) } : undefined,
               spacing: { after: 120 },
             })
           );
@@ -199,8 +320,27 @@ export async function convertPdfToFormat(file, pages, targetExt) {
       });
       flushTable();
 
-      // Only embed page visual if the page has zero selectable text (scanned/image-only page)
-      if (!sLines.length && p.dataUrl) {
+      // Embed extracted individual raster images (logos/photos) — not whole-page copies
+      (p.embeddedImages || []).forEach((em) => {
+        const imgBytes = dataUrlToUint8Array(em.dataUrl);
+        const w = Math.min(480, Math.max(40, em.width));
+        const h = Math.round(w * (em.height / Math.max(1, em.width)));
+        children.push(
+          new Paragraph({
+            children: [
+              new ImageRun({
+                data: imgBytes,
+                transformation: { width: w, height: h },
+                type: 'png',
+              }),
+            ],
+            spacing: { before: 120, after: 120 },
+          })
+        );
+      });
+
+      // Fallback only if page is a pure scan with zero selectable text and zero extracted images
+      if (!sLines.length && !(p.embeddedImages || []).length && p.dataUrl) {
         const imgBytes = dataUrlToUint8Array(p.dataUrl);
         const maxDocW = 540;
         const docH = Math.round(maxDocW * (p.height / Math.max(1, p.width)));
@@ -227,7 +367,12 @@ export async function convertPdfToFormat(file, pages, targetExt) {
       ext: 'docx',
       previewPages: pages.map((p) => ({
         ...p,
-        structuredLines: p.structuredLines || p.lines.map((t) => ({ text: t, cells: [t], fontSize: 11, isBold: false })),
+        structuredLines: p.structuredLines || p.lines.map((t) => ({
+          text: t,
+          runs: [{ str: t, fontSize: 11, fontFamily: 'Calibri', isBold: false, isItalic: false, color: '111827' }],
+          cells: [[{ str: t, fontSize: 11, fontFamily: 'Calibri', isBold: false, isItalic: false, color: '111827' }]],
+          leftIndentPct: 0,
+        })),
       })),
       previewText: fullText,
       previewKind: 'docx',

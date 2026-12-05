@@ -480,6 +480,32 @@ export default function PdfToolEditor({ tool, files, onResetFile }) {
                                       containerType: 'inline-size',
                                     }}
                                   >
+                                    {(p.vectorRects || []).map((vr, vIdx) => (
+                                      <div
+                                        key={`vr-${vIdx}`}
+                                        className="pointer-events-none absolute"
+                                        style={{
+                                          left: `${(vr.xPt / pageWPt) * 100}%`,
+                                          top: `${(vr.topYPt / pageHPt) * 100}%`,
+                                          width: `${(vr.wPt / pageWPt) * 100}%`,
+                                          height: `${(vr.hPt / pageHPt) * 100}%`,
+                                          backgroundColor: `#${vr.color || 'e2e8f0'}`,
+                                        }}
+                                      />
+                                    ))}
+                                    {(p.vectorLines || []).map((vl, lIdx) => (
+                                      <div
+                                        key={`vl-${lIdx}`}
+                                        className="pointer-events-none absolute"
+                                        style={{
+                                          left: `${(vl.xPt / pageWPt) * 100}%`,
+                                          top: `${(vl.topYPt / pageHPt) * 100}%`,
+                                          width: `${(vl.wPt / pageWPt) * 100}%`,
+                                          height: `${Math.max(0.15, (vl.hPt / pageHPt) * 100)}%`,
+                                          backgroundColor: `#${vl.color || '000000'}`,
+                                        }}
+                                      />
+                                    ))}
                                     {(p.embeddedImages || []).map((em, eIdx) => (
                                       <img
                                         key={`img-${eIdx}`}

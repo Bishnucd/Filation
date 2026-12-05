@@ -2,12 +2,12 @@ import * as pdfjsLib from 'pdfjs-dist';
 import { PDFDocument, StandardFonts, degrees, rgb } from 'pdf-lib';
 import {
   Document,
+  FrameAnchorType,
   HorizontalPositionRelativeFrom,
   ImageRun,
   LineRuleType,
   Packer,
   Paragraph,
-  TabStopType,
   TextRun,
   TextWrappingType,
   VerticalPositionRelativeFrom,
@@ -95,6 +95,41 @@ function measureTextWidthPt(text, fontFamily, fontSize, isBold, isItalic) {
   }
 }
 
+function parsePdfColorHex(args, fallback = '000000') {
+  if (!args || !args.length) return fallback;
+  const first = args[0];
+  if (typeof first === 'string' && first.startsWith('#')) {
+    return first.slice(1).padEnd(6, '0').slice(0, 6);
+  }
+  if (args.length >= 3) {
+    const scale = args[0] <= 1 && args[1] <= 1 && args[2] <= 1 ? 255 : 1;
+    return [args[0], args[1], args[2]]
+      .map((v) => Math.max(0, Math.min(255, Math.round(v * scale))).toString(16).padStart(2, '0'))
+      .join('');
+  }
+  if (args.length === 1 && typeof first === 'number') {
+    const g = Math.max(0, Math.min(255, Math.round((first <= 1 ? first * 255 : first)))).toString(16).padStart(2, '0');
+    return `${g}${g}${g}`;
+  }
+  return fallback;
+}
+
+const solidColorPngCache = new Map();
+function solidColorPngBytes(hexColor = '000000') {
+  const clean = String(hexColor).replace('#', '').padStart(6, '0').slice(0, 6);
+  if (solidColorPngCache.has(clean)) return solidColorPngCache.get(clean);
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas');
+  c.width = 2;
+  c.height = 2;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = `#${clean}`;
+  ctx.fillRect(0, 0, 2, 2);
+  const bytes = dataUrlToUint8Array(c.toDataURL('image/png'));
+  solidColorPngCache.set(clean, bytes);
+  return bytes;
+}
+
 function mulMatrix(m1, m2) {
   return [
     m1[0] * m2[0] + m1[2] * m2[1],
@@ -153,24 +188,89 @@ export async function renderPdfPages(file, scale = 1.25) {
     await page.render({ canvasContext: ctx, viewport }).promise;
     const dataUrl = canvas.toDataURL('image/png');
 
-    // Extract individual embedded raster images with exact page coordinates via CTM
+    // Extract embedded raster images AND vector boxes/lines with exact page coordinates via CTM
     const pageWPt = viewport.width / scale;
     const pageHPt = viewport.height / scale;
     const embeddedImages = [];
+    const vectorRects = [];
+    const vectorLines = [];
     try {
       const opList = await page.getOperatorList();
       const seenImgs = new Set();
       let ctm = [1, 0, 0, 1, 0, 0];
       const ctmStack = [];
+      let fillHex = 'ffffff';
+      let strokeHex = '000000';
+      let lineWidthPt = 1;
+
       for (let i = 0; i < opList.fnArray.length; i += 1) {
         const fn = opList.fnArray[i];
         const args = opList.argsArray[i];
         if (fn === pdfjsLib.OPS.save) {
-          ctmStack.push([...ctm]);
+          ctmStack.push({ ctm: [...ctm], fillHex, strokeHex, lineWidthPt });
         } else if (fn === pdfjsLib.OPS.restore) {
-          if (ctmStack.length) ctm = ctmStack.pop();
+          if (ctmStack.length) {
+            const st = ctmStack.pop();
+            ctm = st.ctm;
+            fillHex = st.fillHex;
+            strokeHex = st.strokeHex;
+            lineWidthPt = st.lineWidthPt;
+          }
         } else if (fn === pdfjsLib.OPS.transform && Array.isArray(args) && args.length >= 6) {
           ctm = mulMatrix(ctm, args);
+        } else if (fn === pdfjsLib.OPS.setFillRGBColor || fn === pdfjsLib.OPS.setFillGray) {
+          fillHex = parsePdfColorHex(args, fillHex);
+        } else if (fn === pdfjsLib.OPS.setStrokeRGBColor || fn === pdfjsLib.OPS.setStrokeGray) {
+          strokeHex = parsePdfColorHex(args, strokeHex);
+        } else if (fn === pdfjsLib.OPS.setLineWidth && typeof args?.[0] === 'number') {
+          lineWidthPt = Math.max(0.5, args[0]);
+        } else if (fn === pdfjsLib.OPS.constructPath && args?.[2]) {
+          const pathOp = args[0];
+          const mm = args[2];
+          const minX = mm[0] ?? 0;
+          const minY = mm[1] ?? 0;
+          const maxX = mm[2] ?? 0;
+          const maxY = mm[3] ?? 0;
+          const x1 = ctm[0] * minX + ctm[2] * minY + ctm[4];
+          const y1 = ctm[1] * minX + ctm[3] * minY + ctm[5];
+          const x2 = ctm[0] * maxX + ctm[2] * maxY + ctm[4];
+          const y2 = ctm[1] * maxX + ctm[3] * maxY + ctm[5];
+          const leftPt = Math.max(0, Math.min(x1, x2));
+          const rightPt = Math.min(pageWPt, Math.max(x1, x2));
+          const bottomPt = Math.max(0, Math.min(y1, y2));
+          const topPt = Math.min(pageHPt, Math.max(y1, y2));
+          const wPt = rightPt - leftPt;
+          const hPt = topPt - bottomPt;
+          const topYPt = Math.max(0, pageHPt - topPt);
+
+          const isFill = pathOp === pdfjsLib.OPS.fill || pathOp === pdfjsLib.OPS.eoFill || pathOp === pdfjsLib.OPS.fillStroke || pathOp === pdfjsLib.OPS.eoFillStroke;
+          const isStroke = pathOp === pdfjsLib.OPS.stroke || pathOp === pdfjsLib.OPS.closeStroke || pathOp === pdfjsLib.OPS.fillStroke || pathOp === pdfjsLib.OPS.eoFillStroke;
+
+          if (isFill && wPt >= 2 && hPt >= 1.5 && vectorRects.length < 200) {
+            const isFullWhiteBg = fillHex.toLowerCase() === 'ffffff' && wPt > pageWPt * 0.85 && hPt > pageHPt * 0.85;
+            if (!isFullWhiteBg) {
+              vectorRects.push({ xPt: leftPt, topYPt, wPt, hPt, color: fillHex });
+            }
+          }
+          if (isStroke && vectorLines.length < 300) {
+            const sw = Math.max(0.75, lineWidthPt * Math.max(Math.hypot(ctm[0], ctm[1]), Math.hypot(ctm[2], ctm[3])));
+            if ((hPt <= 2 && wPt >= 4) || (wPt <= 2 && hPt >= 4)) {
+              vectorLines.push({
+                xPt: leftPt,
+                topYPt,
+                wPt: Math.max(wPt, sw),
+                hPt: Math.max(hPt, sw),
+                color: strokeHex,
+              });
+            } else if (wPt >= 6 && hPt >= 6) {
+              vectorLines.push(
+                { xPt: leftPt, topYPt, wPt, hPt: sw, color: strokeHex },
+                { xPt: leftPt, topYPt: topYPt + hPt - sw, wPt, hPt: sw, color: strokeHex },
+                { xPt: leftPt, topYPt, wPt: sw, hPt, color: strokeHex },
+                { xPt: leftPt + wPt - sw, topYPt, wPt: sw, hPt, color: strokeHex }
+              );
+            }
+          }
         } else if (fn === pdfjsLib.OPS.paintImageXObject && args?.[0]) {
           const imgName = args[0];
           const wPt = Math.max(8, Math.hypot(ctm[0], ctm[1]));
@@ -237,10 +337,16 @@ export async function renderPdfPages(file, scale = 1.25) {
       const naturalW = measureTextWidthPt(item.str, fontFamily, fontSize, isBold, isItalic);
       const itemW = item.width > 0 ? item.width : naturalW;
       let letterSpacingPt = 0;
+      let scalePct = 100;
       if (item.str.length > 1 && item.width > 0) {
         const diffPerChar = (item.width - naturalW) / (item.str.length - 1);
         if (Math.abs(diffPerChar) > 0.15) {
           letterSpacingPt = Number(Math.max(-2.5, Math.min(8, diffPerChar)).toFixed(2));
+        } else if (naturalW > 0) {
+          const ratio = Math.round((item.width / naturalW) * 100);
+          if (Math.abs(100 - ratio) >= 3) {
+            scalePct = Math.max(70, Math.min(130, ratio));
+          }
         }
       }
 
@@ -259,6 +365,7 @@ export async function renderPdfPages(file, scale = 1.25) {
         isItalic,
         color,
         letterSpacingPt,
+        scalePct,
       });
     });
 
@@ -321,6 +428,8 @@ export async function renderPdfPages(file, scale = 1.25) {
       pageHPt,
       dataUrl,
       embeddedImages,
+      vectorRects,
+      vectorLines,
       lines,
       structuredLines,
       text: lines.join('\n'),
@@ -371,15 +480,47 @@ export async function convertPdfToFormat(file, pages, targetExt) {
           italics: Boolean(r.isItalic),
           color: r.color || '111827',
           characterSpacing: r.letterSpacingPt ? Math.round(r.letterSpacingPt * 20) : undefined,
+          scale: r.scalePct && r.scalePct !== 100 ? r.scalePct : undefined,
         });
 
-      // Place individual embedded raster images at their exact PDF page coordinates
-      if ((p.embeddedImages || []).length) {
-        const floatingRuns = p.embeddedImages.map((em) => {
-          const imgBytes = dataUrlToUint8Array(em.dataUrl);
-          const wPx = Math.max(12, Math.round((em.wPt || em.width) * (96 / 72)));
-          const hPx = Math.max(12, Math.round((em.hPt || em.height) * (96 / 72)));
-          return new ImageRun({
+      // Place vector fills, divider lines, borders, and embedded raster images behind text at exact page coordinates
+      const backgroundRuns = [];
+      const addFloatingShape = (xPt, topYPt, wPt, hPt, hexColor) => {
+        const pngBytes = solidColorPngBytes(hexColor);
+        if (!pngBytes) return;
+        backgroundRuns.push(
+          new ImageRun({
+            data: pngBytes,
+            transformation: {
+              width: Math.max(1, Math.round(wPt * (96 / 72))),
+              height: Math.max(1, Math.round(hPt * (96 / 72))),
+            },
+            type: 'png',
+            floating: {
+              horizontalPosition: {
+                relative: HorizontalPositionRelativeFrom.PAGE,
+                offset: Math.max(0, Math.round(xPt * 12700)),
+              },
+              verticalPosition: {
+                relative: VerticalPositionRelativeFrom.PAGE,
+                offset: Math.max(0, Math.round(topYPt * 12700)),
+              },
+              wrap: { type: TextWrappingType.NONE },
+              behindDocument: true,
+            },
+          })
+        );
+      };
+
+      (p.vectorRects || []).forEach((vr) => addFloatingShape(vr.xPt, vr.topYPt, vr.wPt, vr.hPt, vr.color));
+      (p.vectorLines || []).forEach((vl) => addFloatingShape(vl.xPt, vl.topYPt, vl.wPt, vl.hPt, vl.color));
+
+      (p.embeddedImages || []).forEach((em) => {
+        const imgBytes = dataUrlToUint8Array(em.dataUrl);
+        const wPx = Math.max(12, Math.round((em.wPt || em.width) * (96 / 72)));
+        const hPx = Math.max(12, Math.round((em.hPt || em.height) * (96 / 72)));
+        backgroundRuns.push(
+          new ImageRun({
             data: imgBytes,
             transformation: { width: wPx, height: hPx },
             type: 'png',
@@ -395,54 +536,61 @@ export async function convertPdfToFormat(file, pages, targetExt) {
               wrap: { type: TextWrappingType.NONE },
               behindDocument: true,
             },
-          });
-        });
+          })
+        );
+      });
+
+      if (backgroundRuns.length) {
         children.push(
           new Paragraph({
-            children: floatingRuns,
+            children: backgroundRuns,
             spacing: { before: 0, after: 0, line: 20, lineRule: LineRuleType.EXACT },
           })
         );
       }
 
-      let cursorYPt = 0;
+      // Place each text segment inside an editable page-anchored Word frame at exact (x, y) coordinates
       sLines.forEach((line) => {
         const segments = line.segments?.length
           ? line.segments
           : [{ xPt: line.leftIndentPt || 0, runs: line.runs || [{ str: line.text, fontSize: line.fontSize || 11 }] }];
+        const lineHeightPt = Math.max(10, (line.fontSize || 11) * 1.18);
+        const topYPt = typeof line.topYPt === 'number' ? line.topYPt : 0;
 
-        const runs = [];
-        segments.forEach((seg, segIdx) => {
-          if (segIdx > 0) runs.push(new TextRun({ text: '\t' }));
-          (seg.runs || []).forEach((r) => runs.push(toTextRun(r)));
+        segments.forEach((seg) => {
+          const runs = (seg.runs || []).map(toTextRun);
+          const segWidthPt = Math.max(
+            24,
+            (seg.runs || []).reduce((acc, r) => acc + (r.width || (r.str?.length || 1) * (r.fontSize || 11) * 0.55), 0)
+          );
+          const maxAvailPt = Math.max(40, pageWPt - (seg.xPt || 0));
+          const frameWidthPt = Math.min(maxAvailPt, segWidthPt + 24);
+
+          children.push(
+            new Paragraph({
+              frame: {
+                position: {
+                  x: Math.max(0, Math.round((seg.xPt || 0) * 20)),
+                  y: Math.max(0, Math.round(topYPt * 20)),
+                },
+                width: Math.max(400, Math.round(frameWidthPt * 20)),
+                height: Math.max(200, Math.round(lineHeightPt * 20)),
+                anchor: {
+                  horizontal: FrameAnchorType.PAGE,
+                  vertical: FrameAnchorType.PAGE,
+                },
+                space: { horizontal: 0, vertical: 0 },
+              },
+              children: runs.length ? runs : [new TextRun({ text: line.text || ' ', size: 22 })],
+              spacing: {
+                before: 0,
+                after: 0,
+                line: Math.round(lineHeightPt * 20),
+                lineRule: LineRuleType.EXACT,
+              },
+            })
+          );
         });
-
-        const lineHeightPt = Math.max(8, (line.fontSize || 11) * 1.12);
-        const targetTopPt = typeof line.topYPt === 'number' ? line.topYPt : cursorYPt;
-        const beforePt = Math.max(0, targetTopPt - cursorYPt);
-
-        const tabStops =
-          segments.length > 1
-            ? segments.slice(1).map((seg) => ({
-                type: TabStopType.LEFT,
-                position: Math.max(0, Math.round(seg.xPt * 20)),
-              }))
-            : undefined;
-
-        children.push(
-          new Paragraph({
-            children: runs.length ? runs : [new TextRun({ text: line.text || ' ', size: 22 })],
-            indent: line.leftIndentPt > 1 ? { left: Math.round(line.leftIndentPt * 20) } : undefined,
-            tabStops,
-            spacing: {
-              before: Math.round(beforePt * 20),
-              after: 0,
-              line: Math.round(lineHeightPt * 20),
-              lineRule: LineRuleType.EXACT,
-            },
-          })
-        );
-        cursorYPt = Math.max(cursorYPt, targetTopPt + lineHeightPt);
       });
 
       // Fallback only if page is a pure scan with zero selectable text and zero extracted images

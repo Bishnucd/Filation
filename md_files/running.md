@@ -113,3 +113,12 @@
   - Upgraded `src/components/UniversalToolEditor.jsx` and `CategoryWorkspace.jsx` to match `ImageToolEditor.jsx` identically: multi-file Before -> After previews, per-file white `Download` button on the right, `Select All` / `Individual Mode`, switchable `Left` / `Right` `SidebarSection` panel, and 2-column format grids with hover `i` tooltips.
   - Updated `textDataProcessor.js`, `docFontProcessor.js`, and `src/tests/allTools.test.js`.
   - Verified `npm test` (10/10 passed), `npm run lint` (0 errors, 0 warnings), and `npm run build` (exit 0).
+- 2026-12-05 (Full PDF Studio — Real PDF.js Rendering, DOCX/ZIP/Merge/Split/Compress/Watermark/Protect):
+  - Installed `pdfjs-dist`, `pdf-lib`, `docx`, and `jszip` and updated `index.html` CSP for `worker-src 'self' blob:`.
+  - Created `src/utils/pdfProcessor.js` & `src/components/PdfToolEditor.jsx` wired in `CategoryWorkspace.jsx`:
+    - `Convert`: 8 real formats (`Word .docx` with borders/text/embedded page visuals, `TXT`, `HTML`, `MD`, `PNG`, `JPG`, `RTF`, `JSON`) with actual rendered PDF pages on the left and live converted preview on the right.
+    - `Split / Merge`: Toggle between Merge and Split across multiple PDFs with draggable page cards, per-page Delete button, and direct page-number shuffle input (e.g., move page 41 -> 21).
+    - `Compress`: 10 compression options (Target KB PDF, 72/150/300 DPI, Grayscale, Text-Only, ZIP PDF, ZIP JPGs, GZIP, Deflate).
+    - `Watermark & Sign`: Live sidebar controls for Add (text, size, opacity, angle, X/Y position) and Delete (zone removal) with live re-rendered PDF page previews.
+    - `Protect / OCR`: Self-contained Protected Vault with confidentiality label, password, max attempts (e.g. 3), auto-expiry timer, and breach action (`Complete Self-Destruct`, `Partial Redaction`, `Permanent Lockout`), plus OCR text extraction.
+  - Verified `npm test` (11/11 passed), `npm run lint` (0 errors, 0 warnings), and `npm run build` (exit 0).

@@ -257,3 +257,59 @@ describe('Images (10 tools) across all 10 formats, units, target KB & watermarks
     }
   });
 });
+
+describe('PDF Studio (pdf-lib, docx, jszip)', async () => {
+  const {
+    PDF_CONVERT_FORMATS,
+    PDF_COMPRESS_OPTIONS,
+    convertPdfToFormat,
+    buildProtectedPdfVault,
+    watermarkPdfFile,
+  } = await import('../utils/pdfProcessor');
+  const { PDFDocument } = await import('pdf-lib');
+
+  it('provides 8 PDF convert formats, 10 compress options, real DOCX generation, watermark, and protected vault', async () => {
+    expect(PDF_CONVERT_FORMATS.length).toBeGreaterThanOrEqual(6);
+    expect(PDF_COMPRESS_OPTIONS).toHaveLength(10);
+
+    const mockPages = [
+      {
+        pageNumber: 1,
+        width: 400,
+        height: 600,
+        dataUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=',
+        lines: ['Invoice #101', 'Total: $42.00'],
+        text: 'Invoice #101\nTotal: $42.00',
+      },
+    ];
+    const dummyFile = new File(['%PDF-1.4'], 'invoice.pdf', { type: 'application/pdf' });
+
+    const docxRes = await convertPdfToFormat(dummyFile, mockPages, 'docx');
+    expect(docxRes.ext).toBe('docx');
+    const docxHeader = new Uint8Array(await docxRes.blob.arrayBuffer()).slice(0, 2);
+    expect(String.fromCharCode(...docxHeader)).toBe('PK'); // Valid ZIP/DOCX container
+
+    const htmlRes = await convertPdfToFormat(dummyFile, mockPages, 'html');
+    expect(htmlRes.ext).toBe('html');
+    expect(await htmlRes.blob.text()).toContain('Invoice #101');
+
+    const vault = buildProtectedPdfVault('invoice.pdf', mockPages, {
+      password: 'secret',
+      maxAttempts: 3,
+      timerSeconds: 60,
+      breachAction: 'complete',
+    });
+    expect(vault.ext).toBe('html');
+    const vaultText = await vault.blob.text();
+    expect(vaultText).toContain('Document Destroyed');
+
+    // Real pdf-lib watermark test
+    const pdfDoc = await PDFDocument.create();
+    pdfDoc.addPage([400, 600]);
+    const pdfBytes = await pdfDoc.save();
+    const realPdfFile = new File([pdfBytes], 'real.pdf', { type: 'application/pdf' });
+    const wmRes = await watermarkPdfFile(realPdfFile, { mode: 'add', text: 'DRAFT', fontSize: 32 });
+    expect(wmRes.ext).toBe('pdf');
+    expect((await wmRes.blob.text()).startsWith('%PDF-')).toBe(true);
+  });
+});

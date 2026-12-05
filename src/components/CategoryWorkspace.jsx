@@ -3,6 +3,7 @@ import gsap from 'gsap';
 import { Check, Info, Plus, Trash2, Upload, X } from 'lucide-react';
 import CategoryLogo from './CategoryLogo';
 import ImageToolEditor from './ImageToolEditor';
+import PdfToolEditor from './PdfToolEditor';
 import UniversalToolEditor from './UniversalToolEditor';
 
 export default function CategoryWorkspace({
@@ -378,6 +379,15 @@ export default function CategoryWorkspace({
             <div className="flex-1 overflow-hidden">
               {category.id === 'images' ? (
                 <ImageToolEditor
+                  tool={selectedTool}
+                  files={selectedItems.map((i) => i.file)}
+                  onResetFile={() => {
+                    setSelectedTool(null);
+                    setShowAddInput(true);
+                  }}
+                />
+              ) : category.id === 'pdfs' ? (
+                <PdfToolEditor
                   tool={selectedTool}
                   files={selectedItems.map((i) => i.file)}
                   onResetFile={() => {

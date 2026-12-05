@@ -76,3 +76,5 @@
 - **src/data/categories.js**: Consolidated all 9 remaining categories to 5 high-impact tools each (50 tools total across 10 categories).
 - **src/components/UniversalToolEditor.jsx & src/components/CategoryWorkspace.jsx**: Rebuilt `UniversalToolEditor` to match `ImageToolEditor` (multi-file Before -> After previews, matching white per-file `Download` button, `Select All` vs `Individual Mode`, switchable `Left`/`Right` `SidebarSection` panel, and 2-column format grids with hover `i` tooltips).
 - **src/utils/textDataProcessor.js, src/utils/docFontProcessor.js & src/tests/allTools.test.js**: Updated processors and Vitest assertions for all 50 consolidated tools.
+- **src/utils/pdfProcessor.js, src/components/PdfToolEditor.jsx & src/components/CategoryWorkspace.jsx**: Built full client-side PDF studio using `pdfjs-dist`, `pdf-lib`, `docx`, and `jszip` (8-format Convert with real DOCX, draggable/number-shuffle Merge & Split, 10-option Compress, live PDF Watermark Add/Delete, and Protected Self-Destruct/Timer Vault + OCR).
+- **index.html & src/tests/allTools.test.js**: Updated CSP `worker-src` for PDF.js and added PDF studio Vitest tests.

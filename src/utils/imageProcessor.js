@@ -139,16 +139,16 @@ export async function resizeImage(img, { width, height, targetKb = '', mimeType 
 }
 
 export const CONVERT_IMAGE_FORMATS = [
-  { id: 'jpeg', label: 'JPEG', mime: 'image/jpeg', ext: 'jpg' },
-  { id: 'png', label: 'PNG', mime: 'image/png', ext: 'png' },
-  { id: 'webp', label: 'WebP', mime: 'image/webp', ext: 'webp' },
-  { id: 'gif', label: 'GIF', mime: 'image/gif', ext: 'gif' },
-  { id: 'svg', label: 'SVG', mime: 'image/svg+xml', ext: 'svg' },
-  { id: 'avif', label: 'AVIF', mime: 'image/avif', ext: 'avif' },
-  { id: 'bmp', label: 'BMP', mime: 'image/bmp', ext: 'bmp' },
-  { id: 'tiff', label: 'TIFF', mime: 'image/tiff', ext: 'tiff' },
-  { id: 'ico', label: 'ICO', mime: 'image/x-icon', ext: 'ico' },
-  { id: 'heic', label: 'HEIC', mime: 'image/heic', ext: 'heic' },
+  { id: 'jpeg', label: 'JPEG', mime: 'image/jpeg', ext: 'jpg', desc: 'Compressed photo format ideal for digital photography and small file sizes.' },
+  { id: 'png', label: 'PNG', mime: 'image/png', ext: 'png', desc: 'Lossless format supporting full alpha transparency for graphics and UI.' },
+  { id: 'webp', label: 'WebP', mime: 'image/webp', ext: 'webp', desc: 'Modern web format offering 25–35% smaller sizes with transparency.' },
+  { id: 'gif', label: 'GIF', mime: 'image/gif', ext: 'gif', desc: 'Lightweight 256-color format used for simple graphics and animations.' },
+  { id: 'svg', label: 'SVG', mime: 'image/svg+xml', ext: 'svg', desc: 'Scalable XML vector wrapper that stays crisp at any screen resolution.' },
+  { id: 'avif', label: 'AVIF', mime: 'image/avif', ext: 'avif', desc: 'Next-gen high-efficiency compression with superior detail at tiny KB.' },
+  { id: 'bmp', label: 'BMP', mime: 'image/bmp', ext: 'bmp', desc: 'Uncompressed bitmap raster format for legacy Windows & raw editing.' },
+  { id: 'tiff', label: 'TIFF', mime: 'image/tiff', ext: 'tiff', desc: 'High-depth archival format used in print, publishing, and photography.' },
+  { id: 'ico', label: 'ICO', mime: 'image/x-icon', ext: 'ico', desc: 'Multi-size icon container specifically for website favicons & apps.' },
+  { id: 'heic', label: 'HEIC', mime: 'image/heic', ext: 'heic', desc: 'High-efficiency Apple iPhone photo container saving storage space.' },
 ];
 
 /**

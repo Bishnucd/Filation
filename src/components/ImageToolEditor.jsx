@@ -27,6 +27,43 @@ const FILTER_PRESETS = [
   { id: 'retro', label: 'Retro', b: 98, c: 110, s: 130, h: 12, sep: 32, g: 0, inv: 0, bl: 0 },
 ];
 
+const createDefaultSettings = (w = 800, h = 600) => ({
+  globalTargetKb: '',
+  targetFormat: CONVERT_IMAGE_FORMATS[0],
+  convertSizePreset: '',
+  convertCustomKb: '70',
+  resizeUnit: 'px',
+  resizeW: String(Math.round(w * 0.5)),
+  resizeH: String(Math.round(h * 0.5)),
+  editTab: 'crop',
+  cropRatio: '1:1',
+  customW: '16',
+  customH: '10',
+  zoomPercent: 0,
+  panX: 0,
+  panY: 0,
+  rotateDeg: 0,
+  flipH: false,
+  flipV: false,
+  brightness: 100,
+  contrast: 100,
+  saturate: 100,
+  hue: 0,
+  sepia: 0,
+  grayscale: 0,
+  invert: 0,
+  blur: 0,
+  opacity: 100,
+  manualMode: 'erase',
+  brushSize: 25,
+  bgZoom: 1,
+  bgTolerance: 38,
+  wmMode: 'add',
+  watermarkType: 'corner',
+  watermarkText: 'Filation',
+  selectedRegionId: 'bottom-right',
+});
+
 function InfoBadge({ text }) {
   return (
     <span className="group/info relative inline-flex items-center">
@@ -44,11 +81,6 @@ function InfoBadge({ text }) {
   );
 }
 
-/**
- * Aligns label & control according to sidebar position:
- * - Sidebar on RIGHT -> Text on RIGHT, Controls on LEFT (flex-row-reverse)
- * - Sidebar on LEFT  -> Text on LEFT, Controls on RIGHT (flex-row)
- */
 function SettingRow({ label, side, children }) {
   return (
     <div
@@ -97,57 +129,15 @@ export default function ImageToolEditor({ tool, files, onResetFile }) {
   const [sources, setSources] = useState([]);
   const [outputs, setOutputs] = useState({});
   const [isProcessing, setIsProcessing] = useState(false);
-  const [sidebarSide, setSidebarSide] = useState('right'); // 'right' | 'left'
+  const [sidebarSide, setSidebarSide] = useState('right');
+  const [applyToAll, setApplyToAll] = useState(true);
+  const [activeKey, setActiveKey] = useState(null);
+  const [settingsByKey, setSettingsByKey] = useState({});
+  const [detectedRegions, setDetectedRegions] = useState([]);
+  const [undoSignal, setUndoSignal] = useState(0);
   const outputsRef = useRef({});
 
-  // Global optional Target Size (KB)
-  const [globalTargetKb, setGlobalTargetKb] = useState('');
-
-  // 1. Convert (10 image formats + PDF)
-  const [targetFormat, setTargetFormat] = useState(CONVERT_IMAGE_FORMATS[0]);
-  const [convertSizePreset, setConvertSizePreset] = useState('');
-  const [convertCustomKb, setConvertCustomKb] = useState('70');
-
-  // 2. Resize
-  const [resizeUnit, setResizeUnit] = useState('px');
-  const [resizeW, setResizeW] = useState('');
-  const [resizeH, setResizeH] = useState('');
-
-  // 3. Edit (3 tabs: Crop, Rotate, Filters)
-  const [editTab, setEditTab] = useState('crop');
-  const [cropRatio, setCropRatio] = useState('1:1');
-  const [customW, setCustomW] = useState('16');
-  const [customH, setCustomH] = useState('10');
-  const [zoomPercent, setZoomPercent] = useState(0);
-  const [panX, setPanX] = useState(0);
-  const [panY, setPanY] = useState(0);
-  const [rotateDeg, setRotateDeg] = useState(0);
-  const [flipH, setFlipH] = useState(false);
-  const [flipV, setFlipV] = useState(false);
-  const [brightness, setBrightness] = useState(100);
-  const [contrast, setContrast] = useState(100);
-  const [saturate, setSaturate] = useState(100);
-  const [hue, setHue] = useState(0);
-  const [sepia, setSepia] = useState(0);
-  const [grayscale, setGrayscale] = useState(0);
-  const [invert, setInvert] = useState(0);
-  const [blur, setBlur] = useState(0);
-  const [opacity, setOpacity] = useState(100);
-
-  // 4. Remove BG
-  const [manualMode, setManualMode] = useState('erase');
-  const [brushSize, setBrushSize] = useState(25);
-  const [bgZoom, setBgZoom] = useState(1);
-  const [bgTolerance, setBgTolerance] = useState(38);
-  const [undoSignal, setUndoSignal] = useState(0);
-
-  // 5. Watermark & EXIF
-  const [wmMode, setWmMode] = useState('add');
-  const [watermarkType, setWatermarkType] = useState('corner');
-  const [watermarkText, setWatermarkText] = useState('Filation');
-  const [detectedRegions, setDetectedRegions] = useState([]);
-  const [selectedRegionId, setSelectedRegionId] = useState('bottom-right');
-
+  // Load all selected files & initialize per-image settings
   useEffect(() => {
     let active = true;
     const loadedUrls = [];
@@ -177,11 +167,15 @@ export default function ImageToolEditor({ tool, files, onResetFile }) {
       }
       const valid = items.filter(Boolean);
       setSources(valid);
-      if (valid[0]) {
-        setResizeW(String(Math.round(valid[0].width * 0.5)));
-        setResizeH(String(Math.round(valid[0].height * 0.5)));
-        setDetectedRegions(detectWatermarkRegions());
-      }
+      setActiveKey(valid[0]?.key || null);
+      setDetectedRegions(detectWatermarkRegions());
+      setSettingsByKey((prev) => {
+        const next = {};
+        valid.forEach((v) => {
+          next[v.key] = prev[v.key] || createDefaultSettings(v.width, v.height);
+        });
+        return next;
+      });
     });
 
     return () => {
@@ -198,50 +192,46 @@ export default function ImageToolEditor({ tool, files, onResetFile }) {
     };
   }, []);
 
-  const runToolForImage = async (img) => {
+  const currentSettings = settingsByKey[activeKey] || settingsByKey[sources[0]?.key] || createDefaultSettings();
+
+  const updateSettings = (patch) => {
+    setSettingsByKey((prev) => {
+      const next = { ...prev };
+      if (applyToAll || sources.length <= 1) {
+        sources.forEach((s) => {
+          next[s.key] = { ...(next[s.key] || createDefaultSettings(s.width, s.height)), ...patch };
+        });
+      } else if (activeKey) {
+        next[activeKey] = { ...(next[activeKey] || createDefaultSettings()), ...patch };
+      }
+      return next;
+    });
+  };
+
+  const runToolForImage = async (img, s) => {
     if (tool.id === 'img-convert') {
-      const targetKb = convertSizePreset === 'custom' ? convertCustomKb : convertSizePreset;
-      if (targetFormat.id === 'pdf') return imageToPdf(img, targetKb);
-      return convertImage(img, { mimeType: targetFormat.mime, extOverride: targetFormat.ext, targetKb });
+      const targetKb = s.convertSizePreset === 'custom' ? s.convertCustomKb : s.convertSizePreset;
+      if (s.targetFormat.id === 'pdf') return imageToPdf(img, targetKb);
+      return convertImage(img, { mimeType: s.targetFormat.mime, extOverride: s.targetFormat.ext, targetKb });
     }
     if (tool.id === 'img-resize') {
-      const pxW = unitToPixels(resizeW, resizeUnit, img.naturalWidth);
-      const pxH = unitToPixels(resizeH, resizeUnit, img.naturalHeight);
-      return resizeImage(img, { width: pxW, height: pxH, targetKb: globalTargetKb });
+      const pxW = unitToPixels(s.resizeW, s.resizeUnit, img.naturalWidth);
+      const pxH = unitToPixels(s.resizeH, s.resizeUnit, img.naturalHeight);
+      return resizeImage(img, { width: pxW, height: pxH, targetKb: s.globalTargetKb });
     }
     if (tool.id === 'img-edit') {
-      return editImagePipeline(img, {
-        rotateDeg,
-        flipH,
-        flipV,
-        cropRatio,
-        customW,
-        customH,
-        zoomPercent,
-        panX,
-        panY,
-        brightness,
-        contrast,
-        saturate,
-        hue,
-        sepia,
-        grayscale,
-        invert,
-        blur,
-        opacity,
-        targetKb: globalTargetKb,
-      });
+      return editImagePipeline(img, { ...s, targetKb: s.globalTargetKb });
     }
     if (tool.id === 'img-watermark') {
       return applyWatermarkOrClean(img, {
-        mode: wmMode,
-        watermarkText,
-        watermarkType,
-        selectedRegionId,
-        targetKb: globalTargetKb,
+        mode: s.wmMode,
+        watermarkText: s.watermarkText,
+        watermarkType: s.watermarkType,
+        selectedRegionId: s.selectedRegionId,
+        targetKb: s.globalTargetKb,
       });
     }
-    return convertImage(img, { mimeType: 'image/png', extOverride: 'png', targetKb: globalTargetKb });
+    return convertImage(img, { mimeType: 'image/png', extOverride: 'png', targetKb: s.globalTargetKb });
   };
 
   useEffect(() => {
@@ -253,7 +243,8 @@ export default function ImageToolEditor({ tool, files, onResetFile }) {
       try {
         const nextMap = {};
         for (const src of sources) {
-          const res = await runToolForImage(src.img);
+          const s = settingsByKey[src.key] || createDefaultSettings(src.width, src.height);
+          const res = await runToolForImage(src.img, s);
           if (cancelled) return;
           if (res?.blob) {
             nextMap[src.key] = {
@@ -285,39 +276,7 @@ export default function ImageToolEditor({ tool, files, onResetFile }) {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    sources,
-    tool.id,
-    globalTargetKb,
-    targetFormat,
-    convertSizePreset,
-    convertCustomKb,
-    resizeUnit,
-    resizeW,
-    resizeH,
-    cropRatio,
-    customW,
-    customH,
-    zoomPercent,
-    panX,
-    panY,
-    rotateDeg,
-    flipH,
-    flipV,
-    brightness,
-    contrast,
-    saturate,
-    hue,
-    sepia,
-    grayscale,
-    invert,
-    blur,
-    opacity,
-    wmMode,
-    watermarkType,
-    watermarkText,
-    selectedRegionId,
-  ]);
+  }, [sources, settingsByKey, tool.id]);
 
   const downloadOne = (src, out) => {
     if (!out?.url) return;
@@ -336,22 +295,25 @@ export default function ImageToolEditor({ tool, files, onResetFile }) {
   };
 
   const applyPreset = (p) => {
-    setBrightness(p.b);
-    setContrast(p.c);
-    setSaturate(p.s);
-    setHue(p.h);
-    setSepia(p.sep);
-    setGrayscale(p.g);
-    setInvert(p.inv);
-    setBlur(p.bl);
+    updateSettings({
+      brightness: p.b,
+      contrast: p.c,
+      saturate: p.s,
+      hue: p.h,
+      sepia: p.sep,
+      grayscale: p.g,
+      invert: p.inv,
+      blur: p.bl,
+    });
   };
 
   const readyCount = Object.keys(outputs).length;
+  const activeSource = sources.find((s) => s.key === activeKey) || sources[0];
 
   return (
     <div className="flex h-full flex-col gap-3 overflow-hidden">
       {/* Top Action Bar */}
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -361,9 +323,17 @@ export default function ImageToolEditor({ tool, files, onResetFile }) {
             Change File
           </button>
           {sources.length > 1 && (
-            <span className="rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-white">
-              {sources.length} selected
-            </span>
+            <button
+              type="button"
+              onClick={() => setApplyToAll((v) => !v)}
+              className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                applyToAll
+                  ? 'border-white bg-white text-black'
+                  : 'border-white/25 bg-white/10 text-white hover:bg-white/20'
+              }`}
+            >
+              {applyToAll ? `Select All (${sources.length})` : 'Individual Mode'}
+            </button>
           )}
         </div>
 
@@ -388,82 +358,102 @@ export default function ImageToolEditor({ tool, files, onResetFile }) {
         <div className="flex-1 space-y-3 overflow-y-auto pr-1">
           {sources.map((src) => {
             const out = outputs[src.key];
+            const isFocused = !applyToAll && activeKey === src.key;
+            const rowSettings = settingsByKey[src.key] || currentSettings;
             return (
               <div
                 key={src.key}
-                className="flex flex-col items-center justify-center gap-4 rounded-2xl border border-white/10 bg-black/20 p-4 sm:flex-row sm:gap-6"
+                onClick={() => {
+                  if (sources.length > 1) {
+                    setApplyToAll(false);
+                    setActiveKey(src.key);
+                  }
+                }}
+                className={`flex flex-col items-center justify-between gap-4 rounded-2xl border p-4 transition-colors sm:flex-row sm:gap-5 ${
+                  sources.length > 1 ? 'cursor-pointer' : ''
+                } ${
+                  isFocused
+                    ? 'border-white bg-white/10 ring-1 ring-white/40'
+                    : 'border-white/15 bg-black/20 hover:border-white/30'
+                }`}
               >
-                <div className="flex flex-col items-center gap-1.5">
-                  <img
-                    src={src.url}
-                    alt={src.file.name}
-                    className={`${sources.length > 1 ? 'max-h-36 sm:max-h-40' : 'max-h-48 sm:max-h-64'} max-w-[32vw] rounded-xl border border-white/15 object-contain shadow-lg sm:max-w-[230px]`}
-                  />
-                  <span className="max-w-[200px] truncate text-[11px] text-white/70">
-                    {src.file.name} · {src.width}×{src.height} · {src.sizeKb} KB
-                  </span>
-                </div>
-
-                <ArrowRight className="h-5 w-5 shrink-0 rotate-90 text-white/60 sm:rotate-0" />
-
-                <div className="flex flex-col items-center gap-1.5">
-                  {tool.id === 'img-bg-remove' ? (
-                    <ManualBgCanvas
-                      img={src.img}
-                      mode={manualMode}
-                      brushSize={brushSize}
-                      zoom={bgZoom}
-                      tolerance={bgTolerance}
-                      undoSignal={undoSignal}
-                      onChangeBlob={(blob, w, h) => {
-                        const url = URL.createObjectURL(blob);
-                        setOutputs((prev) => {
-                          if (prev[src.key]?.url) URL.revokeObjectURL(prev[src.key].url);
-                          const next = {
-                            ...prev,
-                            [src.key]: { url, blob, width: w, height: h, sizeKb: (blob.size / 1024).toFixed(1), ext: 'png' },
-                          };
-                          outputsRef.current = next;
-                          return next;
-                        });
-                      }}
+                <div className="flex flex-1 flex-col items-center justify-center gap-4 sm:flex-row sm:gap-6">
+                  <div className="flex flex-col items-center gap-1.5">
+                    <img
+                      src={src.url}
+                      alt={src.file.name}
+                      className={`${sources.length > 1 ? 'max-h-32 sm:max-h-36' : 'max-h-48 sm:max-h-60'} max-w-[30vw] rounded-xl border border-white/15 object-contain shadow-lg sm:max-w-[210px]`}
                     />
-                  ) : out ? (
-                    out.ext === 'pdf' ? (
-                      <div className="flex h-36 w-44 flex-col items-center justify-center rounded-xl border border-white/25 bg-white/10 p-3 text-center shadow-lg">
-                        <span className="text-base font-bold uppercase text-white">PDF Ready</span>
-                        <span className="mt-1 text-xs text-white/70">{out.sizeKb} KB</span>
-                      </div>
-                    ) : (
-                      <img
-                        src={out.url}
-                        alt={`${src.file.name} processed`}
-                        className={`${sources.length > 1 ? 'max-h-36 sm:max-h-40' : 'max-h-48 sm:max-h-64'} max-w-[32vw] rounded-xl border border-white/25 object-contain shadow-lg sm:max-w-[230px]`}
-                      />
-                    )
-                  ) : (
-                    <div className="flex h-36 w-44 items-center justify-center rounded-xl border border-white/15 bg-white/5 text-xs text-white/50">
-                      Processing…
-                    </div>
-                  )}
+                    <span className="max-w-[190px] truncate text-[11px] text-white/70">
+                      {src.file.name} · {src.width}×{src.height} · {src.sizeKb} KB
+                    </span>
+                  </div>
 
-                  {out && (
-                    <div className="flex items-center gap-2">
+                  <ArrowRight className="h-5 w-5 shrink-0 rotate-90 text-white/60 sm:rotate-0" />
+
+                  <div className="flex flex-col items-center gap-1.5">
+                    {tool.id === 'img-bg-remove' ? (
+                      <ManualBgCanvas
+                        img={src.img}
+                        mode={rowSettings.manualMode}
+                        brushSize={rowSettings.brushSize}
+                        zoom={rowSettings.bgZoom}
+                        tolerance={rowSettings.bgTolerance}
+                        undoSignal={undoSignal}
+                        onChangeBlob={(blob, w, h) => {
+                          const url = URL.createObjectURL(blob);
+                          setOutputs((prev) => {
+                            if (prev[src.key]?.url) URL.revokeObjectURL(prev[src.key].url);
+                            const next = {
+                              ...prev,
+                              [src.key]: { url, blob, width: w, height: h, sizeKb: (blob.size / 1024).toFixed(1), ext: 'png' },
+                            };
+                            outputsRef.current = next;
+                            return next;
+                          });
+                        }}
+                      />
+                    ) : out ? (
+                      out.ext === 'pdf' ? (
+                        <div className="flex h-32 w-40 flex-col items-center justify-center rounded-xl border border-white/25 bg-white/10 p-3 text-center shadow-lg">
+                          <span className="text-base font-bold uppercase text-white">PDF Ready</span>
+                          <span className="mt-1 text-xs text-white/70">{out.sizeKb} KB</span>
+                        </div>
+                      ) : (
+                        <img
+                          src={out.url}
+                          alt={`${src.file.name} processed`}
+                          className={`${sources.length > 1 ? 'max-h-32 sm:max-h-36' : 'max-h-48 sm:max-h-60'} max-w-[30vw] rounded-xl border border-white/25 object-contain shadow-lg sm:max-w-[210px]`}
+                        />
+                      )
+                    ) : (
+                      <div className="flex h-32 w-40 items-center justify-center rounded-xl border border-white/15 bg-white/5 text-xs text-white/50">
+                        Processing…
+                      </div>
+                    )}
+
+                    {out && (
                       <span className="text-[11px] font-medium text-white">
-                        {out.width}×{out.height} · {out.sizeKb} KB
+                        {out.width}×{out.height} · {out.sizeKb} KB · .{out.ext}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => downloadOne(src, out)}
-                        aria-label={`Download ${src.file.name}`}
-                        className="inline-flex items-center gap-1 rounded-md bg-white/15 px-2 py-0.5 text-[11px] font-semibold text-white transition-colors hover:bg-white/30"
-                      >
-                        <Download className="h-3 w-3" />
-                        Save
-                      </button>
-                    </div>
-                  )}
+                    )}
+                  </div>
                 </div>
+
+                {/* Individual Download Button on the Right — identical style to Download All */}
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (out) downloadOne(src, out);
+                  }}
+                  disabled={!out || isProcessing}
+                  aria-label={`Download ${src.file.name}`}
+                  className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-white px-4 py-1.5 text-xs font-semibold text-black transition-opacity hover:opacity-90 disabled:opacity-40"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Download
+                </button>
               </div>
             );
           })}
@@ -478,8 +468,8 @@ export default function ImageToolEditor({ tool, files, onResetFile }) {
           >
             <div className="flex items-center gap-1.5">
               <InfoBadge text={tool.description} />
-              <span className="text-xs font-bold uppercase tracking-wider text-white/85">
-                {tool.shortName} Options
+              <span className="truncate text-xs font-bold uppercase tracking-wider text-white/85">
+                {applyToAll || sources.length <= 1 ? `${tool.shortName} Options` : activeSource?.file.name}
               </span>
             </div>
 
@@ -487,7 +477,7 @@ export default function ImageToolEditor({ tool, files, onResetFile }) {
               type="button"
               onClick={() => setSidebarSide((s) => (s === 'right' ? 'left' : 'right'))}
               title={`Move sidebar to ${sidebarSide === 'right' ? 'left' : 'right'}`}
-              className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2 py-1 text-[11px] text-white/75 transition-colors hover:bg-white/15 hover:text-white"
+              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2 py-1 text-[11px] text-white/75 transition-colors hover:bg-white/15 hover:text-white"
             >
               {sidebarSide === 'right' ? <PanelLeft className="h-3.5 w-3.5" /> : <PanelRight className="h-3.5 w-3.5" />}
               <span>{sidebarSide === 'right' ? 'Left' : 'Right'}</span>
@@ -497,26 +487,69 @@ export default function ImageToolEditor({ tool, files, onResetFile }) {
           <div className="flex-1 overflow-y-auto pr-1">
             {tool.id === 'img-convert' && (
               <>
-                <SettingRow label="Format" side={sidebarSide}>
-                  <div className="flex flex-wrap gap-1">
-                    {[...CONVERT_IMAGE_FORMATS, { id: 'pdf', label: 'PDF', mime: 'application/pdf', ext: 'pdf' }].map((fmt) => (
-                      <button
+                {/* 5 Rows x 2 Columns Format Grid with top-right hover Info icon */}
+                <div className="mb-3 grid grid-cols-2 gap-2">
+                  {CONVERT_IMAGE_FORMATS.map((fmt) => {
+                    const isFmt = currentSettings.targetFormat.id === fmt.id;
+                    return (
+                      <div
                         key={fmt.id}
-                        type="button"
-                        onClick={() => setTargetFormat(fmt)}
-                        className={`rounded-md px-2 py-1 text-[11px] font-semibold transition-colors ${
-                          targetFormat.id === fmt.id ? 'bg-white text-black' : 'bg-white/10 text-white/80 hover:bg-white/20'
+                        onClick={() => updateSettings({ targetFormat: fmt })}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') updateSettings({ targetFormat: fmt });
+                        }}
+                        className={`relative flex h-12 cursor-pointer items-center justify-center rounded-xl border text-xs font-bold transition-colors ${
+                          isFmt
+                            ? 'border-white bg-white text-black'
+                            : 'border-white/15 bg-white/10 text-white hover:border-white/35 hover:bg-white/15'
                         }`}
                       >
-                        {fmt.label}
-                      </button>
-                    ))}
-                  </div>
+                        <span>{fmt.label}</span>
+                        <div
+                          className="group/finfo absolute right-1.5 top-1.5 z-20"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <span
+                            tabIndex={0}
+                            aria-label={`About ${fmt.label}`}
+                            className={`inline-flex cursor-help p-0.5 ${isFmt ? 'text-black/50 hover:text-black' : 'text-white/50 hover:text-white'}`}
+                          >
+                            <Info className="h-3 w-3" />
+                          </span>
+                          <div className="pointer-events-none absolute right-0 top-full z-50 mt-1 w-48 rounded-xl border border-white/20 bg-neutral-900/95 p-2.5 text-left text-[11px] font-normal leading-relaxed text-white/90 opacity-0 shadow-2xl backdrop-blur-md transition-opacity duration-150 group-hover/finfo:opacity-100 group-focus-within/finfo:opacity-100">
+                            <p className="font-semibold text-white">{fmt.label} (.{fmt.ext})</p>
+                            <p className="mt-0.5 text-white/75">{fmt.desc}</p>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <SettingRow label="Export PDF" side={sidebarSide}>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateSettings({
+                        targetFormat: { id: 'pdf', label: 'PDF', mime: 'application/pdf', ext: 'pdf' },
+                      })
+                    }
+                    className={`rounded-lg px-3 py-1 text-xs font-semibold ${
+                      currentSettings.targetFormat.id === 'pdf'
+                        ? 'bg-white text-black'
+                        : 'bg-white/10 text-white/80 hover:bg-white/20'
+                    }`}
+                  >
+                    PDF Document
+                  </button>
                 </SettingRow>
+
                 <SettingRow label="Target Size" side={sidebarSide}>
                   <select
-                    value={convertSizePreset}
-                    onChange={(e) => setConvertSizePreset(e.target.value)}
+                    value={currentSettings.convertSizePreset}
+                    onChange={(e) => updateSettings({ convertSizePreset: e.target.value })}
                     aria-label="Optional target size"
                     className="rounded-lg border border-white/20 bg-neutral-900 px-2 py-1 text-xs text-white outline-none"
                   >
@@ -531,13 +564,14 @@ export default function ImageToolEditor({ tool, files, onResetFile }) {
                     <option value="custom">Custom KB</option>
                   </select>
                 </SettingRow>
-                {convertSizePreset === 'custom' && (
+
+                {currentSettings.convertSizePreset === 'custom' && (
                   <SettingRow label="Custom KB" side={sidebarSide}>
                     <input
                       type="text"
                       inputMode="decimal"
-                      value={convertCustomKb}
-                      onChange={(e) => setConvertCustomKb(e.target.value)}
+                      value={currentSettings.convertCustomKb}
+                      onChange={(e) => updateSettings({ convertCustomKb: e.target.value })}
                       className="no-spinners w-20 rounded-lg border border-white/20 bg-black/35 px-2 py-1 text-center text-xs text-white outline-none"
                     />
                   </SettingRow>
@@ -549,8 +583,8 @@ export default function ImageToolEditor({ tool, files, onResetFile }) {
               <>
                 <SettingRow label="Unit" side={sidebarSide}>
                   <select
-                    value={resizeUnit}
-                    onChange={(e) => setResizeUnit(e.target.value)}
+                    value={currentSettings.resizeUnit}
+                    onChange={(e) => updateSettings({ resizeUnit: e.target.value })}
                     aria-label="Resize unit"
                     className="rounded-lg border border-white/20 bg-neutral-900 px-2 py-1 text-xs text-white outline-none"
                   >
@@ -563,8 +597,8 @@ export default function ImageToolEditor({ tool, files, onResetFile }) {
                   <input
                     type="text"
                     inputMode="decimal"
-                    value={resizeW}
-                    onChange={(e) => { setGlobalTargetKb(''); setResizeW(e.target.value); }}
+                    value={currentSettings.resizeW}
+                    onChange={(e) => updateSettings({ globalTargetKb: '', resizeW: e.target.value })}
                     className="no-spinners w-20 rounded-lg border border-white/20 bg-black/35 px-2 py-1 text-center text-xs text-white outline-none"
                   />
                 </SettingRow>
@@ -572,8 +606,8 @@ export default function ImageToolEditor({ tool, files, onResetFile }) {
                   <input
                     type="text"
                     inputMode="decimal"
-                    value={resizeH}
-                    onChange={(e) => { setGlobalTargetKb(''); setResizeH(e.target.value); }}
+                    value={currentSettings.resizeH}
+                    onChange={(e) => updateSettings({ globalTargetKb: '', resizeH: e.target.value })}
                     className="no-spinners w-20 rounded-lg border border-white/20 bg-black/35 px-2 py-1 text-center text-xs text-white outline-none"
                   />
                 </SettingRow>
@@ -581,8 +615,8 @@ export default function ImageToolEditor({ tool, files, onResetFile }) {
                   <input
                     type="text"
                     inputMode="decimal"
-                    value={globalTargetKb}
-                    onChange={(e) => setGlobalTargetKb(e.target.value)}
+                    value={currentSettings.globalTargetKb}
+                    onChange={(e) => updateSettings({ globalTargetKb: e.target.value })}
                     placeholder="Auto"
                     className="no-spinners w-20 rounded-lg border border-white/20 bg-black/35 px-2 py-1 text-center text-xs text-white placeholder-white/40 outline-none"
                   />
@@ -597,9 +631,9 @@ export default function ImageToolEditor({ tool, files, onResetFile }) {
                     <button
                       key={tab}
                       type="button"
-                      onClick={() => setEditTab(tab)}
+                      onClick={() => updateSettings({ editTab: tab })}
                       className={`rounded-md px-2.5 py-1 text-[11px] font-semibold capitalize ${
-                        editTab === tab ? 'bg-white text-black' : 'bg-white/10 text-white/80 hover:bg-white/20'
+                        currentSettings.editTab === tab ? 'bg-white text-black' : 'bg-white/10 text-white/80 hover:bg-white/20'
                       }`}
                     >
                       {tab}
@@ -607,77 +641,77 @@ export default function ImageToolEditor({ tool, files, onResetFile }) {
                   ))}
                 </SettingRow>
 
-                {editTab === 'crop' && (
+                {currentSettings.editTab === 'crop' && (
                   <>
                     <SettingRow label="Aspect Ratio" side={sidebarSide}>
                       {['1:1', '16:9', '4:3', 'free', 'custom'].map((ratio) => (
                         <button
                           key={ratio}
                           type="button"
-                          onClick={() => setCropRatio(ratio)}
+                          onClick={() => updateSettings({ cropRatio: ratio })}
                           className={`rounded-md px-2 py-1 text-[11px] font-semibold uppercase ${
-                            cropRatio === ratio ? 'bg-white text-black' : 'bg-white/10 text-white/80 hover:bg-white/20'
+                            currentSettings.cropRatio === ratio ? 'bg-white text-black' : 'bg-white/10 text-white/80 hover:bg-white/20'
                           }`}
                         >
                           {ratio}
                         </button>
                       ))}
                     </SettingRow>
-                    {cropRatio === 'custom' && (
+                    {currentSettings.cropRatio === 'custom' && (
                       <SettingRow label="Custom W:H" side={sidebarSide}>
                         <input
                           type="text"
                           inputMode="numeric"
-                          value={customW}
-                          onChange={(e) => setCustomW(e.target.value)}
+                          value={currentSettings.customW}
+                          onChange={(e) => updateSettings({ customW: e.target.value })}
                           className="no-spinners w-11 rounded border border-white/20 bg-black/35 px-1 py-0.5 text-center text-xs text-white outline-none"
                         />
                         <span className="text-xs text-white/50">:</span>
                         <input
                           type="text"
                           inputMode="numeric"
-                          value={customH}
-                          onChange={(e) => setCustomH(e.target.value)}
+                          value={currentSettings.customH}
+                          onChange={(e) => updateSettings({ customH: e.target.value })}
                           className="no-spinners w-11 rounded border border-white/20 bg-black/35 px-1 py-0.5 text-center text-xs text-white outline-none"
                         />
                       </SettingRow>
                     )}
                     <SettingRow label="Zoom" side={sidebarSide}>
-                      <SliderControl label="Zoom" value={zoomPercent} onChange={setZoomPercent} min={-100} max={100} unit="%" />
+                      <SliderControl label="Zoom" value={currentSettings.zoomPercent} onChange={(v) => updateSettings({ zoomPercent: v })} min={-100} max={100} unit="%" />
                     </SettingRow>
                     <SettingRow label="Pan X" side={sidebarSide}>
-                      <SliderControl label="Pan X" value={panX} onChange={setPanX} min={-50} max={50} />
+                      <SliderControl label="Pan X" value={currentSettings.panX} onChange={(v) => updateSettings({ panX: v })} min={-50} max={50} />
                     </SettingRow>
                     <SettingRow label="Pan Y" side={sidebarSide}>
-                      <SliderControl label="Pan Y" value={panY} onChange={setPanY} min={-50} max={50} />
+                      <SliderControl label="Pan Y" value={currentSettings.panY} onChange={(v) => updateSettings({ panY: v })} min={-50} max={50} />
                     </SettingRow>
                   </>
                 )}
 
-                {editTab === 'rotate' && (
+                {currentSettings.editTab === 'rotate' && (
                   <>
                     <SettingRow label="Angle" side={sidebarSide}>
-                      <SliderControl label="Angle" value={rotateDeg} onChange={setRotateDeg} min={-180} max={180} unit="°" />
+                      <SliderControl label="Angle" value={currentSettings.rotateDeg} onChange={(v) => updateSettings({ rotateDeg: v })} min={-180} max={180} unit="°" />
                     </SettingRow>
                     <SettingRow label="Quick Turn" side={sidebarSide}>
                       <button
                         type="button"
-                        onClick={() => setRotateDeg((d) => ((d + 90 + 180) % 360) - 180)}
+                        onClick={() => updateSettings({ rotateDeg: ((currentSettings.rotateDeg + 90 + 180) % 360) - 180 })}
                         className="rounded-md bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-white/20"
                       >
                         90°
                       </button>
                       <button
                         type="button"
-                        onClick={() => setFlipH((v) => !v)}
-                        className={`rounded-md px-2.5 py-1 text-[11px] font-semibold ${flipH ? 'bg-white text-black' : 'bg-white/10 text-white hover:bg-white/20'}`}
+                        onClick={() => updateSettings({ flipH: !currentSettings.flipH })}
+                        className={`rounded-md px-2.5 py-1 text-[11px] font-semibold ${currentSettings.flipH ? 'bg-white text-black' : 'bg-white/10 text-white hover:bg-white/20'}`}
                       >
                         Flip H
                       </button>
                       <button
                         type="button"
-                        onClick={() => setFlipV((v) => !v)}
-                        className={`rounded-md px-2.5 py-1 text-[11px] font-semibold ${flipV ? 'bg-white text-black' : 'bg-white/10 text-white hover:bg-white/20'}`}
+                        onClick={() => updateSettings({ flipV: !currentSettings.flipV })}
+                        className={`rounded-md px-2.5 py-1 text-[11px] font-semibold ${currentSettings.flipV ? 'bg-white text-black' : 'bg-white/10 text-white hover:bg-white/20'}`}
                       >
                         Flip V
                       </button>
@@ -685,7 +719,7 @@ export default function ImageToolEditor({ tool, files, onResetFile }) {
                   </>
                 )}
 
-                {editTab === 'filters' && (
+                {currentSettings.editTab === 'filters' && (
                   <>
                     <SettingRow label="Presets" side={sidebarSide}>
                       <div className="flex flex-wrap gap-1">
@@ -709,18 +743,24 @@ export default function ImageToolEditor({ tool, files, onResetFile }) {
                       </div>
                     </SettingRow>
                     {[
-                      { label: 'Brightness', val: brightness, set: setBrightness, min: 40, max: 180 },
-                      { label: 'Contrast', val: contrast, set: setContrast, min: 40, max: 180 },
-                      { label: 'Saturation', val: saturate, set: setSaturate, min: 0, max: 200 },
-                      { label: 'Hue', val: hue, set: setHue, min: -180, max: 180 },
-                      { label: 'Sepia', val: sepia, set: setSepia, min: 0, max: 100 },
-                      { label: 'Grayscale', val: grayscale, set: setGrayscale, min: 0, max: 100 },
-                      { label: 'Invert', val: invert, set: setInvert, min: 0, max: 100 },
-                      { label: 'Blur', val: blur, set: setBlur, min: 0, max: 8 },
-                      { label: 'Opacity', val: opacity, set: setOpacity, min: 20, max: 100 },
+                      { label: 'Brightness', key: 'brightness', min: 40, max: 180 },
+                      { label: 'Contrast', key: 'contrast', min: 40, max: 180 },
+                      { label: 'Saturation', key: 'saturate', min: 0, max: 200 },
+                      { label: 'Hue', key: 'hue', min: -180, max: 180 },
+                      { label: 'Sepia', key: 'sepia', min: 0, max: 100 },
+                      { label: 'Grayscale', key: 'grayscale', min: 0, max: 100 },
+                      { label: 'Invert', key: 'invert', min: 0, max: 100 },
+                      { label: 'Blur', key: 'blur', min: 0, max: 8 },
+                      { label: 'Opacity', key: 'opacity', min: 20, max: 100 },
                     ].map((s) => (
                       <SettingRow key={s.label} label={s.label} side={sidebarSide}>
-                        <SliderControl label={s.label} value={s.val} onChange={s.set} min={s.min} max={s.max} />
+                        <SliderControl
+                          label={s.label}
+                          value={currentSettings[s.key]}
+                          onChange={(v) => updateSettings({ [s.key]: v })}
+                          min={s.min}
+                          max={s.max}
+                        />
                       </SettingRow>
                     ))}
                   </>
@@ -730,8 +770,8 @@ export default function ImageToolEditor({ tool, files, onResetFile }) {
                   <input
                     type="text"
                     inputMode="decimal"
-                    value={globalTargetKb}
-                    onChange={(e) => setGlobalTargetKb(e.target.value)}
+                    value={currentSettings.globalTargetKb}
+                    onChange={(e) => updateSettings({ globalTargetKb: e.target.value })}
                     placeholder="Auto"
                     className="no-spinners w-20 rounded-lg border border-white/20 bg-black/35 px-2 py-1 text-center text-xs text-white placeholder-white/40 outline-none"
                   />
@@ -743,8 +783,8 @@ export default function ImageToolEditor({ tool, files, onResetFile }) {
               <>
                 <SettingRow label="Manual" side={sidebarSide}>
                   <select
-                    value={manualMode}
-                    onChange={(e) => setManualMode(e.target.value)}
+                    value={currentSettings.manualMode}
+                    onChange={(e) => updateSettings({ manualMode: e.target.value })}
                     aria-label="Manual mode"
                     className="rounded-lg border border-white/20 bg-neutral-900 px-2.5 py-1 text-xs text-white outline-none"
                   >
@@ -753,13 +793,13 @@ export default function ImageToolEditor({ tool, files, onResetFile }) {
                   </select>
                 </SettingRow>
                 <SettingRow label="Brush Size" side={sidebarSide}>
-                  <SliderControl label="Brush" value={brushSize} onChange={setBrushSize} min={5} max={80} />
+                  <SliderControl label="Brush" value={currentSettings.brushSize} onChange={(v) => updateSettings({ brushSize: v })} min={5} max={80} />
                 </SettingRow>
                 <SettingRow label="Zoom" side={sidebarSide}>
-                  <SliderControl label="Zoom" value={bgZoom} onChange={setBgZoom} min={1} max={3.5} step={0.25} unit="x" />
+                  <SliderControl label="Zoom" value={currentSettings.bgZoom} onChange={(v) => updateSettings({ bgZoom: v })} min={1} max={3.5} step={0.25} unit="x" />
                 </SettingRow>
                 <SettingRow label="Auto Level" side={sidebarSide}>
-                  <SliderControl label="Auto" value={bgTolerance} onChange={setBgTolerance} min={10} max={100} />
+                  <SliderControl label="Auto" value={currentSettings.bgTolerance} onChange={(v) => updateSettings({ bgTolerance: v })} min={10} max={100} />
                 </SettingRow>
                 <SettingRow label="History" side={sidebarSide}>
                   <button
@@ -779,27 +819,27 @@ export default function ImageToolEditor({ tool, files, onResetFile }) {
                 <SettingRow label="Action" side={sidebarSide}>
                   <button
                     type="button"
-                    onClick={() => setWmMode('add')}
-                    className={`rounded-md px-2.5 py-1 text-xs font-semibold ${wmMode === 'add' ? 'bg-white text-black' : 'bg-white/10 text-white/80 hover:bg-white/20'}`}
+                    onClick={() => updateSettings({ wmMode: 'add' })}
+                    className={`rounded-md px-2.5 py-1 text-xs font-semibold ${currentSettings.wmMode === 'add' ? 'bg-white text-black' : 'bg-white/10 text-white/80 hover:bg-white/20'}`}
                   >
                     Add
                   </button>
                   <button
                     type="button"
-                    onClick={() => setWmMode('delete')}
-                    className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold ${wmMode === 'delete' ? 'bg-red-500 text-white' : 'bg-white/10 text-white/80 hover:bg-white/20'}`}
+                    onClick={() => updateSettings({ wmMode: 'delete' })}
+                    className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold ${currentSettings.wmMode === 'delete' ? 'bg-red-500 text-white' : 'bg-white/10 text-white/80 hover:bg-white/20'}`}
                   >
                     <Trash2 className="h-3 w-3" />
                     Delete
                   </button>
                 </SettingRow>
 
-                {wmMode === 'add' ? (
+                {currentSettings.wmMode === 'add' ? (
                   <>
                     <SettingRow label="Style" side={sidebarSide}>
                       <select
-                        value={watermarkType}
-                        onChange={(e) => setWatermarkType(e.target.value)}
+                        value={currentSettings.watermarkType}
+                        onChange={(e) => updateSettings({ watermarkType: e.target.value })}
                         aria-label="Watermark type"
                         className="rounded-lg border border-white/20 bg-neutral-900 px-2 py-1 text-xs text-white outline-none"
                       >
@@ -813,8 +853,8 @@ export default function ImageToolEditor({ tool, files, onResetFile }) {
                     <SettingRow label="Text" side={sidebarSide}>
                       <input
                         type="text"
-                        value={watermarkText}
-                        onChange={(e) => setWatermarkText(e.target.value)}
+                        value={currentSettings.watermarkText}
+                        onChange={(e) => updateSettings({ watermarkText: e.target.value })}
                         placeholder="Watermark text"
                         className="w-32 rounded-lg border border-white/20 bg-black/35 px-2.5 py-1 text-xs text-white outline-none"
                       />
@@ -823,8 +863,8 @@ export default function ImageToolEditor({ tool, files, onResetFile }) {
                 ) : (
                   <SettingRow label="Detected" side={sidebarSide}>
                     <select
-                      value={selectedRegionId}
-                      onChange={(e) => setSelectedRegionId(e.target.value)}
+                      value={currentSettings.selectedRegionId}
+                      onChange={(e) => updateSettings({ selectedRegionId: e.target.value })}
                       aria-label="Detected watermarks"
                       className="max-w-[165px] rounded-lg border border-white/20 bg-neutral-900 px-2 py-1 text-xs text-white outline-none"
                     >
@@ -839,8 +879,8 @@ export default function ImageToolEditor({ tool, files, onResetFile }) {
                   <input
                     type="text"
                     inputMode="decimal"
-                    value={globalTargetKb}
-                    onChange={(e) => setGlobalTargetKb(e.target.value)}
+                    value={currentSettings.globalTargetKb}
+                    onChange={(e) => updateSettings({ globalTargetKb: e.target.value })}
                     placeholder="Auto"
                     className="no-spinners w-20 rounded-lg border border-white/20 bg-black/35 px-2 py-1 text-center text-xs text-white placeholder-white/40 outline-none"
                   />

@@ -186,10 +186,10 @@ export default function CategoryWorkspace({
           </h2>
         </div>
 
-        {/* Safe Space Strip (Multi-select enabled) */}
+        {/* Safe Space Strip (Larger, clearly visible & multi-select enabled) */}
         {safeFiles.length > 0 && (
-          <div className="flex items-center gap-3 overflow-x-auto border-b border-white/10 bg-black/20 px-5 py-3 md:px-7">
-            <span className="shrink-0 text-xs font-semibold uppercase tracking-wider text-white/50">
+          <div className="flex items-center gap-4 overflow-x-auto border-b border-white/10 bg-black/25 px-5 py-4 md:px-7">
+            <span className="shrink-0 text-xs font-bold uppercase tracking-wider text-white/60">
               Safe Space
             </span>
             {safeFiles.map((item) => {
@@ -199,21 +199,21 @@ export default function CategoryWorkspace({
                   <button
                     type="button"
                     onClick={() => toggleFileSelection(item.id)}
-                    className={`relative flex h-12 w-12 items-center justify-center overflow-hidden rounded-xl border transition-all ${
+                    className={`relative flex h-20 w-20 items-center justify-center overflow-hidden rounded-2xl border transition-all ${
                       isSelected
-                        ? 'scale-105 border-white ring-2 ring-white/40'
-                        : 'border-white/20 opacity-65 hover:opacity-100'
+                        ? 'scale-105 border-white ring-2 ring-white/50'
+                        : 'border-white/20 opacity-70 hover:opacity-100'
                     }`}
                     title={item.file.name}
                   >
                     {item.previewUrl ? (
                       <img src={item.previewUrl} alt={item.file.name} className="h-full w-full object-cover" />
                     ) : (
-                      <span className="truncate px-1 text-[10px] text-white/80">{item.file.name}</span>
+                      <span className="truncate px-1.5 text-xs text-white/85">{item.file.name}</span>
                     )}
                     {isSelected && (
-                      <span className="absolute bottom-0.5 right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-white text-black">
-                        <Check className="h-2.5 w-2.5" />
+                      <span className="absolute bottom-1 right-1 flex h-5 w-5 items-center justify-center rounded-full bg-white text-black shadow">
+                        <Check className="h-3 w-3" />
                       </span>
                     )}
                   </button>
@@ -231,9 +231,9 @@ export default function CategoryWorkspace({
                       });
                     }}
                     aria-label={`Remove ${item.file.name}`}
-                    className="absolute -right-1.5 -top-1.5 hidden h-5 w-5 items-center justify-center rounded-full bg-black/80 text-white/80 hover:text-white group-hover/safe:flex"
+                    className="absolute -right-1.5 -top-1.5 hidden h-6 w-6 items-center justify-center rounded-full bg-black/85 text-white/85 hover:text-white group-hover/safe:flex"
                   >
-                    <Trash2 className="h-3 w-3" />
+                    <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 </div>
               );
@@ -244,13 +244,13 @@ export default function CategoryWorkspace({
               type="button"
               onClick={() => setShowAddInput(true)}
               aria-label="Add more files"
-              className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-dashed transition-colors ${
+              className={`flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl border-2 border-dashed transition-colors ${
                 showAddInput
                   ? 'border-white bg-white/15 text-white'
                   : 'border-white/30 bg-white/5 text-white/70 hover:border-white/60 hover:text-white'
               }`}
             >
-              <Plus className="h-5 w-5" />
+              <Plus className="h-6 w-6" />
             </button>
 
             {safeFiles.length > 1 && (
@@ -264,7 +264,7 @@ export default function CategoryWorkspace({
                       : safeFiles.map((f) => f.id)
                   );
                 }}
-                className="ml-auto shrink-0 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-[11px] font-medium text-white/75 hover:bg-white/15 hover:text-white"
+                className="ml-auto shrink-0 rounded-xl border border-white/20 bg-white/10 px-3.5 py-2 text-xs font-semibold text-white/85 hover:bg-white/20 hover:text-white"
               >
                 {selectedIds.length === safeFiles.length ? 'Deselect All' : 'Select All'}
               </button>
@@ -306,7 +306,7 @@ export default function CategoryWorkspace({
             </div>
           ) : (
             <div className="flex h-full items-center justify-center overflow-y-auto">
-              <div className="grid w-full max-w-4xl grid-cols-2 place-items-center gap-4 sm:grid-cols-3 lg:grid-cols-5">
+              <div className="grid w-full max-w-6xl grid-cols-2 place-items-center gap-5 sm:grid-cols-3 lg:grid-cols-5">
                 {category.tools.map((tool) => (
                   <div
                     key={tool.id}
@@ -316,11 +316,11 @@ export default function CategoryWorkspace({
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') setSelectedTool(tool);
                     }}
-                    className="group relative flex aspect-square w-full max-w-[165px] cursor-pointer items-center justify-center rounded-2xl border border-white/15 bg-white/5 p-4 text-center transition-all duration-200 hover:-translate-y-0.5 hover:border-white/35 hover:bg-white/15"
+                    className="group relative flex aspect-square w-full max-w-[220px] cursor-pointer items-center justify-center rounded-3xl border border-white/20 bg-white/10 p-5 text-center transition-all duration-200 hover:-translate-y-1 hover:border-white/40 hover:bg-white/15"
                   >
                     {/* Top-Right Hover Info Icon */}
                     <div
-                      className="group/info absolute right-2.5 top-2.5 z-20"
+                      className="group/info absolute right-3 top-3 z-20"
                       onClick={(e) => e.stopPropagation()}
                     >
                       <button
@@ -336,7 +336,7 @@ export default function CategoryWorkspace({
                       </div>
                     </div>
 
-                    <h3 className="text-base font-semibold tracking-tight text-white md:text-lg">
+                    <h3 className="text-lg font-semibold tracking-tight text-white md:text-xl">
                       {tool.shortName}
                     </h3>
                   </div>

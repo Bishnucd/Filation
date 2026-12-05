@@ -99,3 +99,8 @@
   - Updated `CategoryWorkspace.jsx` tool buttons to centered `aspect-square` tiles (`max-w-[165px]`).
   - Rebuilt `ImageToolEditor.jsx` into a ~68% image preview area + ~32% switchable Left/Right options sidebar (`PanelLeft`/`PanelRight` toggle) with directional `SettingRow` alignment (sidebar on Right -> labels right, controls left; sidebar on Left -> labels left, controls right).
   - Verified `npm test` (10/10 passed), `npm run lint` (0 errors, 0 warnings), and `npm run build` (exit 0).
+- 2026-12-05 (Larger Safe Space/Tiles, 5x2 Convert Grid & Per-Image Settings):
+  - Enlarged Safe Space thumbnails (`h-20 w-20`) and tool square tiles (`max-w-[220px]`) in `CategoryWorkspace.jsx`.
+  - Updated `Convert` in `ImageToolEditor.jsx` & `imageProcessor.js` to a 5-row × 2-column format grid with top-right hover `Info` (`i`) tooltips explaining each format's purpose.
+  - Added per-image `settingsByKey` + `Select All` / `Individual Mode` toggle (clicking any image row targets only that image), plus a matching white `Download` button on the right side of every image row.
+  - Verified `npm test` (10/10 passed), `npm run lint` (0 errors, 0 warnings), and `npm run build` (exit 0).

@@ -140,3 +140,9 @@
   - Upgraded `src/utils/pdfProcessor.js` to extract PDF vector fills (`vectorRects`) and divider lines/borders (`vectorLines`) via `OPS.constructPath`/`setFillRGBColor`/`setStrokeRGBColor`/`setLineWidth`, render them as floating `behindDocument: true` layers in `.docx`, compute horizontal glyph `scalePct`, and place every text segment inside an editable `FrameAnchorType.PAGE` Word `frame` at exact `(x, y)` coordinates.
   - Updated `src/components/PdfToolEditor.jsx` `docx` live preview to render `vectorRects` and `vectorLines` behind the text segments and embedded images.
   - Verified `npm test` (11/11 passed), `npm run lint` (0 errors), and `npm run build` (exit 0).
+- 2026-12-05 (PDF-Style UI/UX Applied Across Remaining 8 Categories):
+  - Upgraded `src/components/UniversalToolEditor.jsx` to match `PdfToolEditor.jsx`'s UI & UX while preserving every category's own tools and processors:
+    - Top card header bar with file metadata (`name · size · lines/pages`) and matching white `Download` button on the right, above tall `max-h-72` side-by-side white-page / formatted Before -> After previews (live HTML tables for `spreadsheets`, live SVG rendering for `web`, live `@font-face` specimens for `fonts`, and white-page document cards for `documents`, `ebooks`, `presentations`, `text`, and `data`).
+    - Added `Split` / `Merge` mode toggle with draggable cards, position-number shuffle input, and remove button for all `Split / Merge` tools (`ebook-split`, `ppt-split`, `txt-split`, `data-split`, `sheet-split`, `doc-split`).
+    - Added synchronized slider + `no-spinners` numeric inputs for `Target KB` (`ebook-optimize`, `ppt-compress`, `doc-compress`), `Max Lines/Rows`, `Font Size` + `Sample Text` (`font-preview`), and `Title`/`Author` (`ebook-meta`).
+  - Verified `npm test` (11/11 passed), `npm run lint` (0 errors), and `npm run build` (exit 0).

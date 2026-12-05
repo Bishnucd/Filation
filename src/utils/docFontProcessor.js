@@ -94,10 +94,10 @@ export async function processFontTool(toolId, file, opts = {}) {
 
 export async function processDocumentPackageTool(categoryId, toolId, file, opts = {}) {
   const inspected = await inspectBinaryFile(file);
-  const wantsPdf = toolId.includes('to-pdf') || toolId === 'pdf-watermark' || toolId === 'pdf-compress';
+  const wantsPdf = opts.targetExt === 'pdf' || toolId === 'pdf-watermark' || toolId === 'pdf-compress';
 
   if (wantsPdf) {
-    const header = opts.watermark ? `[${opts.watermark}]\n\n` : '';
+    const header = opts.watermark && opts.wmMode !== 'delete' ? `[${opts.watermark}]\n\n` : '';
     const blob = buildSimplePdfBlob(`${header}${file.name}\n\n${inspected.extractedText}`);
     return {
       blob,
@@ -106,7 +106,13 @@ export async function processDocumentPackageTool(categoryId, toolId, file, opts 
     };
   }
 
-  if (toolId.includes('extract') || toolId.includes('notes') || toolId.includes('clean') || toolId.includes('validate')) {
+  if (
+    toolId.includes('extract') ||
+    toolId.includes('notes') ||
+    toolId.includes('clean') ||
+    toolId === 'pdf-protect' ||
+    opts.targetExt === 'txt'
+  ) {
     const summary = `File: ${file.name} (${inspected.sizeKb} KB)\nCategory: ${categoryId}\n${
       inspected.estimatedPages ? `Detected Pages: ${inspected.estimatedPages}\n` : ''
     }\n--- Extracted Content ---\n${inspected.extractedText}`;
@@ -118,12 +124,12 @@ export async function processDocumentPackageTool(categoryId, toolId, file, opts 
     };
   }
 
-  // Re-package / convert with clean target extension
   const fallbackExt =
-    categoryId === 'ebooks' ? (opts.targetExt || 'epub')
-      : categoryId === 'presentations' ? (opts.targetExt || 'pptx')
-        : categoryId === 'documents' ? (opts.targetExt || 'docx')
-          : 'pdf';
+    opts.targetExt ||
+    (categoryId === 'ebooks' ? 'epub'
+      : categoryId === 'presentations' ? 'pptx'
+        : categoryId === 'documents' ? 'docx'
+          : 'pdf');
 
   return {
     blob: new Blob([inspected.bytes], { type: file.type || 'application/octet-stream' }),

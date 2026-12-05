@@ -389,7 +389,7 @@ export default function CategoryWorkspace({
                 <UniversalToolEditor
                   category={category}
                   tool={selectedTool}
-                  file={primaryItem.file}
+                  files={selectedItems.map((i) => i.file)}
                   onResetFile={() => {
                     setSelectedTool(null);
                     setShowAddInput(true);

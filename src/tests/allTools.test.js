@@ -15,12 +15,12 @@ import {
 } from '../utils/docFontProcessor';
 
 describe('Filation 100-Tool Catalog & Environmental Stages', () => {
-  it('defines all 10 categories (5 consolidated Image tools + 90 across other categories)', () => {
+  it('defines all 10 categories with 5 focused tools each (50 total)', () => {
     expect(categories).toHaveLength(10);
     const totalTools = categories.reduce((sum, c) => sum + c.tools.length, 0);
-    expect(totalTools).toBe(95);
+    expect(totalTools).toBe(50);
     categories.forEach((cat) => {
-      expect(cat.tools.length).toBeGreaterThanOrEqual(5);
+      expect(cat.tools).toHaveLength(5);
       cat.tools.forEach((tool) => {
         expect(tool.id).toBeTruthy();
         expect(tool.shortName).toBeTruthy();
@@ -37,11 +37,11 @@ describe('Filation 100-Tool Catalog & Environmental Stages', () => {
   });
 });
 
-describe('Text Files (10 tools) across formats', () => {
+describe('Text Files (5 tools) across formats', () => {
   const sample = '# Hello\n**World**  \nhello\nhello\n';
   const textCat = categories.find((c) => c.id === 'text');
 
-  it('runs all 10 Text Files tools cleanly', () => {
+  it('runs all 5 Text Files tools cleanly', () => {
     textCat.tools.forEach((tool) => {
       const res = processTextTool(tool.id, sample, {
         baseName: 'notes.txt',
@@ -57,38 +57,36 @@ describe('Text Files (10 tools) across formats', () => {
     });
 
     expect(processTextTool('txt-convert', 'abc', { targetExt: 'rtf' }).content).toContain('\\rtf1');
-    expect(processTextTool('md-render', '# Title').content).toContain('<h1>Title</h1>');
-    expect(processTextTool('txt-eol', 'a\nb', { eol: 'crlf' }).content).toBe('a\r\nb');
-    expect(processTextTool('txt-dedup', 'b\na\na').content).toBe('b\na');
+    expect(processTextTool('txt-edit', 'a\nb', { eol: 'crlf', caseMode: 'upper' }).content).toBe('A\r\nB');
+    expect(processTextTool('txt-regex', 'b\na\na', { dedup: true }).content).toBe('b\na');
   });
 });
 
-describe('Web Documents (10 tools) across HTML/CSS/SVG/MD', () => {
+describe('Web Documents (5 tools) across HTML/CSS/SVG/MD', () => {
   const sampleHtml = '<html><head><title>Test</title><meta name="description" content="demo"/></head><body><h1>Hi</h1><!-- c --><p>World</p></body></html>';
   const webCat = categories.find((c) => c.id === 'web');
 
-  it('runs all 10 Web Documents tools cleanly', () => {
+  it('runs all 5 Web Documents tools cleanly', () => {
     webCat.tools.forEach((tool) => {
       const res = processWebTool(tool.id, sampleHtml);
       expect(res.content).toBeTruthy();
       expect(res.ext).toBeTruthy();
     });
 
-    expect(processWebTool('html-to-md', '<h1>Heading</h1>').content).toBe('# Heading');
-    expect(processWebTool('web-minify', '<div>  hello  </div><!-- x -->').content).toBe('<div> hello </div>');
-    expect(processWebTool('web-base64', 'hello').content).toContain('data:text/plain;base64,');
+    expect(processWebTool('web-convert', '<h1>Heading</h1>', { targetExt: 'md' }).content).toBe('# Heading');
+    expect(processWebTool('web-format', '<div>  hello  </div><!-- x -->', { minify: true }).content).toBe('<div> hello </div>');
+    expect(processWebTool('web-convert', 'hello', { targetExt: 'base64' }).content).toContain('data:text/html;base64,');
   });
 });
 
-describe('Data Files (10 tools) across JSON/XML/YAML/TOML/CSV/SQL', () => {
+describe('Data Files (5 tools) across JSON/XML/YAML/TOML/CSV/SQL', () => {
   const sampleJson = JSON.stringify([{ name: 'Alice', email: 'alice@example.com', phone: '555-123-4567' }]);
   const sampleCsv = 'name,role\nAlice,Admin\nBob,User';
   const dataCat = categories.find((c) => c.id === 'data');
 
-  it('runs all 10 Data Files tools across multiple formats', () => {
+  it('runs all 5 Data Files tools across multiple formats', () => {
     dataCat.tools.forEach((tool) => {
-      const input = tool.id === 'csv-to-json' || tool.id === 'data-sql' ? sampleCsv : sampleJson;
-      const res = processDataTool(tool.id, input, { targetExt: 'yaml' });
+      const res = processDataTool(tool.id, sampleJson, { targetExt: 'yaml' });
       expect(res.content).toBeTruthy();
     });
 
@@ -97,21 +95,21 @@ describe('Data Files (10 tools) across JSON/XML/YAML/TOML/CSV/SQL', () => {
     expect(processDataTool('data-convert', '{"a":1}', { targetExt: 'toml' }).content).toContain('a = 1');
     expect(processDataTool('data-convert', '[{"a":1}]', { targetExt: 'csv' }).content).toContain('a\n1');
     expect(processDataTool('data-mask', sampleJson).content).toContain('***@***.***');
-    expect(processDataTool('data-sql', sampleCsv).content).toContain('INSERT INTO records');
+    expect(processDataTool('data-convert', sampleCsv, { targetExt: 'sql' }).content).toContain('INSERT INTO records');
   });
 });
 
-describe('Spreadsheets (10 tools) across CSV/TSV/Pipe/Semicolon', () => {
+describe('Spreadsheets (5 tools) across CSV/TSV/Pipe/Semicolon/JSON', () => {
   const sampleCsv = 'id,name\n1,Alice\n1,Alice\n,\n2,Bob';
   const sheetCat = categories.find((c) => c.id === 'spreadsheets');
 
-  it('runs all 10 Spreadsheets tools cleanly', () => {
+  it('runs all 5 Spreadsheets tools cleanly', () => {
     sheetCat.tools.forEach((tool) => {
-      const res = processSpreadsheetTool(tool.id, sampleCsv, { outDelim: 'tab' });
+      const res = processSpreadsheetTool(tool.id, sampleCsv, { outDelim: 'tab', dedup: true });
       expect(res.content).toBeTruthy();
     });
     expect(processSpreadsheetTool('csv-delim', 'a,b\n1,2', { outDelim: 'semi' }).content).toBe('a;b\n1;2');
-    expect(processSpreadsheetTool('sheet-dedup', sampleCsv).content.split('\n')).toHaveLength(4);
+    expect(processSpreadsheetTool('sheet-clean', sampleCsv, { dedup: true }).content.split('\n')).toHaveLength(3);
   });
 });
 

@@ -14,11 +14,18 @@ import {
   processFontTool,
 } from '../utils/docFontProcessor';
 
-describe('Filation 100-Tool Catalog & Environmental Stages', () => {
-  it('defines all 10 categories with 5 focused tools each (50 total)', () => {
-    expect(categories).toHaveLength(10);
+describe('Filation Top-5 Catalog & Environmental Stages', () => {
+  it('defines the top 5 categories with 5 focused tools each (25 total)', () => {
+    expect(categories).toHaveLength(5);
+    expect(categories.map((c) => c.id)).toEqual([
+      'pdfs',
+      'images',
+      'documents',
+      'spreadsheets',
+      'presentations',
+    ]);
     const totalTools = categories.reduce((sum, c) => sum + c.tools.length, 0);
-    expect(totalTools).toBe(50);
+    expect(totalTools).toBe(25);
     categories.forEach((cat) => {
       expect(cat.tools).toHaveLength(5);
       cat.tools.forEach((tool) => {
@@ -30,20 +37,19 @@ describe('Filation 100-Tool Catalog & Environmental Stages', () => {
     });
   });
 
-  it('defines 10 celestial environment stages aligned with categories', () => {
-    expect(environmentStages).toHaveLength(10);
+  it('defines 5 celestial environment stages aligned with categories', () => {
+    expect(environmentStages).toHaveLength(5);
     expect(environmentStages[0].orbState).toBe('sun');
-    expect(environmentStages[9].orbState).toBe('moon');
+    expect(environmentStages[4].orbState).toBe('moon');
   });
 });
 
-describe('Text Files (5 tools) across formats', () => {
+describe('Text Files processor across formats', () => {
   const sample = '# Hello\n**World**  \nhello\nhello\n';
-  const textCat = categories.find((c) => c.id === 'text');
 
-  it('runs all 5 Text Files tools cleanly', () => {
-    textCat.tools.forEach((tool) => {
-      const res = processTextTool(tool.id, sample, {
+  it('runs all Text processor tools cleanly', () => {
+    ['txt-convert', 'txt-edit', 'txt-regex', 'txt-count', 'txt-split'].forEach((id) => {
+      const res = processTextTool(id, sample, {
         baseName: 'notes.txt',
         targetExt: 'rtf',
         caseMode: 'upper',
@@ -62,13 +68,12 @@ describe('Text Files (5 tools) across formats', () => {
   });
 });
 
-describe('Web Documents (5 tools) across HTML/CSS/SVG/MD', () => {
+describe('Web Documents processor across HTML/CSS/SVG/MD', () => {
   const sampleHtml = '<html><head><title>Test</title><meta name="description" content="demo"/></head><body><h1>Hi</h1><!-- c --><p>World</p></body></html>';
-  const webCat = categories.find((c) => c.id === 'web');
 
-  it('runs all 5 Web Documents tools cleanly', () => {
-    webCat.tools.forEach((tool) => {
-      const res = processWebTool(tool.id, sampleHtml);
+  it('runs all Web processor tools cleanly', () => {
+    ['web-convert', 'web-format', 'svg-opt', 'web-meta', 'html-strip'].forEach((id) => {
+      const res = processWebTool(id, sampleHtml);
       expect(res.content).toBeTruthy();
       expect(res.ext).toBeTruthy();
     });
@@ -79,14 +84,13 @@ describe('Web Documents (5 tools) across HTML/CSS/SVG/MD', () => {
   });
 });
 
-describe('Data Files (5 tools) across JSON/XML/YAML/TOML/CSV/SQL', () => {
+describe('Data Files processor across JSON/XML/YAML/TOML/CSV/SQL', () => {
   const sampleJson = JSON.stringify([{ name: 'Alice', email: 'alice@example.com', phone: '555-123-4567' }]);
   const sampleCsv = 'name,role\nAlice,Admin\nBob,User';
-  const dataCat = categories.find((c) => c.id === 'data');
 
-  it('runs all 5 Data Files tools across multiple formats', () => {
-    dataCat.tools.forEach((tool) => {
-      const res = processDataTool(tool.id, sampleJson, { targetExt: 'yaml' });
+  it('runs all Data processor tools across multiple formats', () => {
+    ['data-convert', 'json-format', 'json-schema', 'data-mask', 'data-split'].forEach((id) => {
+      const res = processDataTool(id, sampleJson, { targetExt: 'yaml' });
       expect(res.content).toBeTruthy();
     });
 
@@ -117,17 +121,16 @@ describe('Fonts, Documents, Presentations, E-books & PDFs (50 tools)', () => {
   const fontFile = new File([new Uint8Array([0, 1, 0, 0, 65, 66])], 'Inter-Regular.ttf', { type: 'font/ttf' });
   const docFile = new File([new TextEncoder().encode('%PDF-1.4\n1 0 obj << /Type /Page >>\nHello Filation Document')], 'sample.pdf', { type: 'application/pdf' });
 
-  it('runs all 10 Fonts tools across TTF/OTF/WOFF/WOFF2/EOT', async () => {
-    const fontCat = categories.find((c) => c.id === 'fonts');
-    for (const tool of fontCat.tools) {
-      const res = await processFontTool(tool.id, fontFile, { targetExt: 'woff2' });
+  it('runs Fonts processor tools across TTF/OTF/WOFF/WOFF2/EOT', async () => {
+    for (const id of ['font-convert', 'font-preview', 'font-css', 'font-glyphs', 'font-meta']) {
+      const res = await processFontTool(id, fontFile, { targetExt: 'woff2' });
       expect(res.ext).toBeTruthy();
       expect(res.blob || res.content).toBeTruthy();
     }
   });
 
-  it('runs all 40 E-book, Presentation, Document & PDF tools', async () => {
-    const docCats = categories.filter((c) => ['ebooks', 'presentations', 'documents', 'pdfs'].includes(c.id));
+  it('runs all Presentation, Document & PDF tools', async () => {
+    const docCats = categories.filter((c) => ['presentations', 'documents', 'pdfs'].includes(c.id));
     for (const cat of docCats) {
       for (const tool of cat.tools) {
         const res = await processDocumentPackageTool(cat.id, tool.id, docFile, { watermark: 'DRAFT' });

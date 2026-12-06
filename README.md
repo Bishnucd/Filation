@@ -1,72 +1,87 @@
 # Filation
 
-**Filation** is a private, everyday file studio for **PDFs, Images, Word Documents, Spreadsheets, and Presentations**. Everything happens directly in your browser with live side-by-side previews — your files stay on your device, never saved to any cloud storage.
-
----
+**Filation** is a private, browser-first file studio for **PDFs, Images, Word Documents, Spreadsheets, and Presentations** with live side-by-side previews and zero cloud storage.
 
 ## Live Look
 
-![Filation Home Carousel](docs/preview-home.png)
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/preview-home.png" alt="Filation Home Carousel" width="100%" />
+      <br /><sub><b>Category Carousel</b></sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/preview-workspace.png" alt="Filation Workspace" width="100%" />
+      <br /><sub><b>Workspace &amp; Safe Space</b></sub>
+    </td>
+  </tr>
+</table>
 
-![Filation Workspace](docs/preview-workspace.png)
+## How It Works
 
----
+- **Pick a category** from the 5-card carousel and click to open its workspace.
+- **Add files** via upload, drag-and-drop, or paste (`Ctrl+V`) into your **Safe Space**.
+- **Choose a tool** and adjust options in the sidebar (**Select All** or **Individual Mode**).
+- **Preview Before → After** live, then click **Download** per file or **Download All**.
 
-## How to Use Filation
+## Categories & Tools
 
-1. **Choose a Category:** Spin through the 5 categories (**PDFs**, **Images**, **Documents**, **Spreadsheets**, **Presentations**) and click the center card to open its workspace.
-2. **Add Your Files:** Upload, drag and drop, or paste (`Ctrl+V`) one or multiple files into your **Safe Space**.
-3. **Pick a Tool:** Select any of the 5 focused tools for that category.
-4. **Customize in the Sidebar:** Adjust your format, optional **Target Size (KB)**, or editing options on the right (or move the sidebar to the left). Use **Select All** to apply settings to every file at once, or **Individual Mode** to customize each file separately.
-5. **Preview & Download:** Inspect the live **Before → After** preview to see exactly how your file looks, then click **Download** on any individual file or **Download All**.
+<details>
+<summary><b>01 · PDFs</b> — Convert, Split/Merge, Compress, Watermark &amp; Protect</summary>
 
----
+- **Convert:** Export to Word (`.docx`), HTML, TXT, Markdown, PNG, JPG, RTF, or JSON with optional **Target Size (KB)** and 1:1 visual preview.
+- **Split / Merge:** Reorder pages by dragging or typing a page number, delete pages, and export as a **Merged PDF** or **Split ZIP**.
+- **Compress:** 10 options including **Target Size (KB)**, Screen (72 DPI), eBook (150 DPI), Print (300 DPI), Grayscale, Text-Only, ZIP, GZIP, and Deflate.
+- **Watermark &amp; Sign:** Add custom text stamps (size, opacity, angle, color, X/Y position) or remove watermark zones (Center, Header, Footer, Bottom-Right, All).
+- **Protect / OCR:** Lock inside an **AES-256 encrypted vault** (password, wrong-attempt self-destruct, expiry timer) or extract searchable **OCR text** (language, TXT/JSON, layout, cleanup).
 
-## Categories & Tools (25 Options)
+</details>
 
-### 01 · PDFs
-Merge, split, compress, convert, watermark, and protect your PDF files:
-- **Convert:** Convert PDFs into **Word (.docx)**, **HTML**, **Plain Text (.txt)**, **Markdown (.md)**, **Images (.png / .jpg)**, **Rich Text (.rtf)**, or **JSON**, with an optional **Target Size (KB)** and live 1:1 visual preview.
-- **Split / Merge:** View every page of one or multiple PDFs as draggable tiles. Drag pages into a new order, type a page number to jump a page directly into position, delete unwanted pages, and download either a **Merged PDF** or a **Split ZIP**.
-- **Compress:** Choose from 10 compression methods — including **Target Size (KB)**, Screen (72 DPI), eBook (150 DPI), Print (300 DPI), Grayscale, Text-Only, ZIP, GZIP, and Deflate.
-- **Watermark & Sign:** Add custom text watermarks (with live size, opacity, angle, color, and X/Y placement) or remove watermark regions (Center, Header, Footer, Bottom-Right, or All).
-- **Protect / OCR:** Lock a PDF inside an **AES-256 encrypted vault** with a password, max wrong-attempt self-destruct limit, and auto-expiry timer — or extract searchable **OCR text** (with language, TXT/JSON output, layout, and cleanup options).
+<details>
+<summary><b>02 · Images</b> — Convert, Resize, Studio Edit, Remove BG &amp; Watermark/EXIF</summary>
 
-### 02 · Images
-Convert, resize, edit, clean backgrounds, and manage watermarks & metadata:
-- **Convert:** Convert between **JPEG, PNG, WebP, GIF, SVG, AVIF, BMP, TIFF, ICO, HEIC**, and **PDF**, with an optional **Target Size (KB)** right at the top of the sidebar.
-- **Resize:** Resize by **10 measurement units** (`px`, `%`, `cm`, `mm`, `in`, `pt`, `pc`, `em`, `rem`, `vw`) or automatically scale to a **Target KB**.
-- **Edit:** All-in-one visual studio combining **Crop** (with centered zoom & pan), **Rotate & Flip** (any angle + quick flips), and **Filters** (20 sliders + presets) with synchronized number inputs.
-- **Remove BG:** Automatically remove backgrounds or use the manual **Erase / Restore** brush with zoom and undo.
-- **Watermark & EXIF:** Add custom watermarks, automatically detect and selectively delete watermarks, and strip hidden **EXIF / GPS** camera metadata.
+- **Convert:** Convert between JPEG, PNG, WebP, GIF, SVG, AVIF, BMP, TIFF, ICO, HEIC, and PDF with **Target Size (KB)** at the top.
+- **Resize:** Resize by 10 units (`px`, `%`, `cm`, `mm`, `in`, `pt`, `pc`, `em`, `rem`, `vw`) or auto-scale to a **Target KB**.
+- **Edit:** Crop (centered zoom &amp; pan), rotate to any angle, flip, and tune 20 filters &amp; presets with synced number inputs.
+- **Remove BG:** Auto-remove backgrounds or manually **Erase / Restore** with zoom and undo.
+- **Watermark &amp; EXIF:** Add stamps, auto-detect and selectively delete watermarks, and strip **EXIF / GPS** metadata.
 
-### 03 · Documents
-Work cleanly with Word (`.docx`, `.doc`, `.odt`, `.rtf`, `.txt`) files with real white-page previews:
-- **Convert:** Convert between **DOCX, DOC, ODT, RTF, TXT**, and **PDF** with an optional **Target Size (KB)**.
-- **Extract Text:** Pull clean, readable plain text and structure out of Word documents.
-- **Split / Merge:** View individual document pages as white-page cards, reorder by dragging or typing a page number, delete pages, and download a **Merged** file or **Split ZIP**.
-- **Clean Metadata:** Strip hidden author details, tracked revisions, and document properties while keeping all content intact.
-- **Compress:** Losslessly recompress document packages toward a **Target KB** without losing text, formatting, or tables.
+</details>
 
-### 04 · Spreadsheets
-Clean, inspect, and convert tabular data with an interactive spreadsheet grid preview:
-- **Convert:** Convert between **CSV, TSV, XLSX, ODS, JSON**, and **PDF** with an optional **Target Size (KB)** and live table preview.
-- **Delimiter:** Switch delimiters cleanly between **Comma**, **Semicolon**, **Tab**, and **Pipe**.
-- **Clean & Dedup:** Remove duplicate rows, drop blank lines, and trim extra cell whitespace.
-- **Split / Merge:** Split oversized spreadsheets by row count or merge and reorder chunks across multiple files.
-- **Summary:** Inspect column headers, row counts, and flattened cell summaries.
+<details>
+<summary><b>03 · Documents</b> — Word (DOCX, DOC, ODT, RTF, TXT)</summary>
 
-### 05 · Presentations
-Manage PowerPoint and presentation decks (`.pptx`, `.ppt`, `.odp`, `.key`) with 16:9 widescreen slide previews:
-- **Convert:** Convert between **PPTX, PPT, ODP, KEY, Notes TXT**, and **PDF** with an optional **Target Size (KB)**.
-- **Extract Notes:** Export all slide text and speaker notes cleanly.
-- **Split / Merge:** View individual slides as 16:9 cards, reorder by dragging or typing a slide number, remove slides, and export as **Split** or **Merged**.
+- **Convert:** Convert between DOCX, DOC, ODT, RTF, TXT, and PDF with optional **Target Size (KB)**.
+- **Extract Text:** Pull clean readable text and structure with white-page previews.
+- **Split / Merge:** View individual document pages, reorder by drag or page number, delete pages, and export **Merged** or **Split ZIP**.
+- **Clean Metadata:** Remove author details, tracked revisions, and hidden properties while keeping all content.
+- **Compress:** Losslessly recompress documents toward a **Target KB** with zero data loss.
+
+</details>
+
+<details>
+<summary><b>04 · Spreadsheets</b> — CSV, TSV, XLSX, ODS, JSON</summary>
+
+- **Convert:** Convert between CSV, TSV, XLSX, ODS, JSON, and PDF with optional **Target Size (KB)** and live Excel-style grid preview.
+- **Delimiter:** Switch cleanly between Comma, Semicolon, Tab, and Pipe.
+- **Clean &amp; Dedup:** Remove duplicate rows, drop blank lines, and trim cell whitespace.
+- **Split / Merge:** Split by row count or merge and reorder chunks across multiple files.
+- **Summary:** Inspect column headers, row counts, and cell summaries.
+
+</details>
+
+<details>
+<summary><b>05 · Presentations</b> — PPTX, PPT, ODP, KEY</summary>
+
+- **Convert:** Convert between PPTX, PPT, ODP, KEY, Notes TXT, and PDF with optional **Target Size (KB)**.
+- **Extract Notes:** Export slide text and speaker notes cleanly.
+- **Split / Merge:** View 16:9 slide cards, reorder by drag or slide number, remove slides, and export **Split** or **Merged**.
 - **To Images:** Export slide previews as shareable images or web slides.
-- **Compress:** Losslessly shrink presentation size toward a **Target KB** without losing slide content.
+- **Compress:** Losslessly shrink deck size toward a **Target KB** without losing slide content.
 
----
+</details>
 
 ## Privacy
 
-- **Zero Cloud Storage:** Uploaded files stay in temporary memory only while your tab is open and disappear when you close or refresh.
-- **No Tracking:** No ad trackers, no account sign-ups, and no file logging.
+- **Zero Cloud Storage:** Files stay in temporary memory only while your tab is open and clear on close or refresh.
+- **No Tracking:** No ad trackers, no sign-ups, and no file logging.

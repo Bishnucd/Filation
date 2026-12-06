@@ -463,7 +463,8 @@ export async function convertPdfToFormat(file, pages, targetExt, opts = {}) {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), 10000);
         const pdfBytes = await file.arrayBuffer();
-        const resp = await fetch('/api/pdf/to-docx', {
+        const apiBase = (import.meta?.env?.VITE_API_URL || '').replace(/\/$/, '');
+        const resp = await fetch(`${apiBase}/api/pdf/to-docx`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/octet-stream',

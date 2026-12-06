@@ -177,3 +177,7 @@
   - Upgraded human-eye previews across all 5 categories: white PDF page card for Image->PDF (`ImageToolEditor.jsx`), Excel-style `A/B/C` column + row-numbered `ExcelGrid` for Spreadsheets (including JSON output), and 16:9 widescreen `aspect-video` slide cards for Presentations (`UniversalToolEditor.jsx`).
   - Added `src/tests/all25Tools10x.test.js` executing all 25 tools × 10 iterations (250 runs) including `server/pdfLayoutEngine.js` and `AES-GCM` vault verification.
   - Verified `npm test` (13/13 passed), `npm run lint` (0 errors), `npm run build` (exit 0), and `npm audit --omit=dev` (0 vulnerabilities).
+- 2026-12-06 (50-Point Security Checklist & 26-Point Deploy Readiness):
+  - Hardened `server/index.js` (`HOST`/`PORT`/`ALLOWED_ORIGINS` env support, per-IP rate limiting `120 req/min`, `30s` requestTimeout, `Strict-Transport-Security` in prod, `unhandledRejection` guard) and added `VITE_API_URL` support in `src/utils/pdfProcessor.js`.
+  - Added `.env.example`, non-root `Dockerfile`, `public/robots.txt`, `public/sitemap.xml`, SEO/Open Graph meta tags in `index.html`, and the `Privacy & Terms` modal in `src/App.jsx`.
+  - Executed the 50-point `security-checklist` (`SECURITY_CHECKLIST.md`, gitignored) and 26-point `deploy-checklist` (`DEPLOY_CHECKLIST.md`, gitignored), plus Git history secret scan (`0` leaks), `npm test` (13/13 passed), `npm run lint` (0 errors), `npm run build` (exit 0), and `npm audit --omit=dev` (0 vulnerabilities).

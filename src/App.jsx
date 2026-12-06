@@ -35,6 +35,7 @@ const getSlotTransform = (offset, spacing) => {
 export default function App() {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState(null);
+  const [showLegal, setShowLegal] = useState(false);
   // Browser-session Safe Space: persists across back/close within open tab, auto-clears when tab/browser closes
   const [safeSpaceByCat, setSafeSpaceByCat] = useState({});
   const safeSpaceRef = useRef({});
@@ -174,6 +175,57 @@ export default function App() {
           );
         })}
       </main>
+
+      <button
+        type="button"
+        onClick={() => setShowLegal(true)}
+        className="fixed bottom-3 right-4 z-30 rounded-full border border-white/15 bg-black/40 px-3 py-1 text-[11px] font-medium text-white/60 backdrop-blur-md transition-colors hover:border-white/35 hover:text-white"
+      >
+        Privacy &amp; Terms
+      </button>
+
+      {showLegal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+          onClick={() => setShowLegal(false)}
+        >
+          <div
+            className="max-h-[80vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-white/20 bg-neutral-950 p-6 text-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-3 flex items-center justify-between border-b border-white/10 pb-2">
+              <h2 className="text-base font-bold">Privacy Policy &amp; Terms</h2>
+              <button
+                type="button"
+                onClick={() => setShowLegal(false)}
+                className="rounded-lg border border-white/15 px-2.5 py-1 text-xs text-white/75 hover:bg-white/10 hover:text-white"
+              >
+                Close
+              </button>
+            </div>
+            <div className="space-y-3 text-xs leading-relaxed text-white/80">
+              <p>
+                <strong>Zero File Storage (Privacy-First):</strong> Filation processes your PDFs, images, documents,
+                spreadsheets, and presentations locally inside your browser. Files added to Safe Space live only in
+                temporary browser memory and are automatically cleared when you close or refresh the tab.
+              </p>
+              <p>
+                <strong>Optional Layout Engine:</strong> When the optional Node.js PDF-to-DOCX layout engine is active,
+                uploaded bytes are processed strictly in memory to reconstruct Word formatting and are never saved to disk,
+                logged, or shared with third parties.
+              </p>
+              <p>
+                <strong>Cookies &amp; Tracking:</strong> Filation uses no third-party advertising trackers or tracking
+                cookies.
+              </p>
+              <p>
+                <strong>Terms of Use:</strong> Filation is provided &ldquo;as is&rdquo; for lawful file conversion and
+                editing. You retain full ownership and responsibility for all files you process.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
 
       {selectedCategory && (
         <CategoryWorkspace

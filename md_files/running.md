@@ -158,3 +158,13 @@
     - `src/components/UniversalToolEditor.jsx`: Replaced `dangerouslySetInnerHTML` SVG preview with `<img src="data:image/svg+xml;charset=utf-8,...">` to eliminate untrusted SVG XSS execution.
     - `server/index.js`: Restricted CORS `Access-Control-Allow-Origin` to explicit local origins (`localhost`/`127.0.0.1` ports `5173`/`4173`), added `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store`, `%PDF-` magic-byte signature validation on `/api/pdf/to-docx`, and non-leaky error responses.
   - Verified `npm test` (12/12 passed), `npm run lint` (0 errors), and `npm run build` (exit 0).
+- 2026-12-06 (Images Top Target Size, PDF Smooth FLIP/AES-256 Vault/1:1 HTML, & Human-Eye DOCX/PPTX/EPUB Previews + Page Split/Merge):
+  - `src/components/ImageToolEditor.jsx`: Moved `Target Size` / `Target KB` to the very top `SidebarSection` for all 5 image tools (`img-convert`, `img-resize`, `img-edit`, `img-bg-remove`, `img-watermark`) and removed duplicate bottom rows.
+  - `src/utils/pdfProcessor.js` & `src/components/PdfToolEditor.jsx`:
+    - Upgraded `convertPdfToFormat('html')` to emit 1:1 visual HTML pages (`vectorRects`, `vectorLines`, `embeddedImages`, exact `(x, y)` `cqw` styled text) and rendered it identically in `PdfToolEditor.jsx`.
+    - Upgraded `buildProtectedPdfVault` to real `PBKDF2` (150,000 iterations SHA-256) + `AES-256-GCM` Web Crypto encryption — never storing plaintext password or pages in HTML, and wiping `vault = null` on breach or timer expiry.
+    - Added GSAP FLIP layout animation + clean `dragOverIndex` target highlight to `pdf-organize` Merge/Split page tiles so dragging and page-number shuffling animate smoothly without "hot tile" jumps.
+  - `src/utils/docFontProcessor.js` & `src/components/UniversalToolEditor.jsx`:
+    - Replaced raw binary/latin1 regex scraping with real `JSZip` XML/HTML parsing (`parseDocxZip`, `parsePptxZip`, `parseEpubZip`) into `structuredPages` (headings, styled runs, bordered tables, slides, chapters) + lossless DEFLATE-9 recompression (`doc-compress`, `ebook-optimize`, `ppt-compress`) so zero document data is lost.
+    - Added `StructuredPageCard` human-eye white-page previews on both Left and Right panes, and upgraded all `Split / Merge` tools (`doc-split`, `ppt-split`, `ebook-split`, `txt-split`, `data-split`, `sheet-split`) to show individual pages/slides/chapters with GSAP FLIP drag/drop, number-shuffle, and delete buttons.
+  - Verified `npm test` (12/12 passed), `npm run lint` (0 errors), and `npm run build` (exit 0).

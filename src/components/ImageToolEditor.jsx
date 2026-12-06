@@ -500,6 +500,53 @@ export default function ImageToolEditor({ tool, files, onResetFile }) {
           </div>
 
           <div className="flex-1 overflow-y-auto pr-1">
+            <SidebarSection title="Target Size" side={sidebarSide}>
+              {tool.id === 'img-convert' ? (
+                <>
+                  <SettingRow label="Target Size" side={sidebarSide}>
+                    <select
+                      value={currentSettings.convertSizePreset}
+                      onChange={(e) => updateSettings({ convertSizePreset: e.target.value })}
+                      aria-label="Optional target size"
+                      className="rounded-lg border border-white/20 bg-neutral-900 px-2.5 py-1.5 text-xs text-white outline-none"
+                    >
+                      <option value="">Original</option>
+                      <option value="15">15 KB</option>
+                      <option value="30">30 KB</option>
+                      <option value="50">50 KB</option>
+                      <option value="70">70 KB</option>
+                      <option value="100">100 KB</option>
+                      <option value="200">200 KB</option>
+                      <option value="500">500 KB</option>
+                      <option value="custom">Custom KB</option>
+                    </select>
+                  </SettingRow>
+                  {currentSettings.convertSizePreset === 'custom' && (
+                    <SettingRow label="Custom KB" side={sidebarSide}>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={currentSettings.convertCustomKb}
+                        onChange={(e) => updateSettings({ convertCustomKb: e.target.value })}
+                        className="no-spinners w-24 rounded-lg border border-white/20 bg-black/35 px-2.5 py-1.5 text-center text-xs text-white outline-none"
+                      />
+                    </SettingRow>
+                  )}
+                </>
+              ) : (
+                <SettingRow label="Target KB" side={sidebarSide}>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={currentSettings.globalTargetKb}
+                    onChange={(e) => updateSettings({ globalTargetKb: e.target.value })}
+                    placeholder="Auto"
+                    className="no-spinners w-20 rounded-lg border border-white/20 bg-black/35 px-2 py-1 text-center text-xs text-white placeholder-white/40 outline-none"
+                  />
+                </SettingRow>
+              )}
+            </SidebarSection>
+
             {tool.id === 'img-convert' && (
               <>
                 <SidebarSection title="Output Format" side={sidebarSide}>
@@ -545,7 +592,7 @@ export default function ImageToolEditor({ tool, files, onResetFile }) {
                   </div>
                 </SidebarSection>
 
-                <SidebarSection title="Document & Size" side={sidebarSide}>
+                <SidebarSection title="Document Export" side={sidebarSide}>
                   <SettingRow label="Export PDF" side={sidebarSide}>
                     <button
                       type="button"
@@ -563,37 +610,6 @@ export default function ImageToolEditor({ tool, files, onResetFile }) {
                       PDF Document
                     </button>
                   </SettingRow>
-
-                  <SettingRow label="Target Size" side={sidebarSide}>
-                    <select
-                      value={currentSettings.convertSizePreset}
-                      onChange={(e) => updateSettings({ convertSizePreset: e.target.value })}
-                      aria-label="Optional target size"
-                      className="rounded-lg border border-white/20 bg-neutral-900 px-2.5 py-1.5 text-xs text-white outline-none"
-                    >
-                      <option value="">Original</option>
-                      <option value="15">15 KB</option>
-                      <option value="30">30 KB</option>
-                      <option value="50">50 KB</option>
-                      <option value="70">70 KB</option>
-                      <option value="100">100 KB</option>
-                      <option value="200">200 KB</option>
-                      <option value="500">500 KB</option>
-                      <option value="custom">Custom KB</option>
-                    </select>
-                  </SettingRow>
-
-                  {currentSettings.convertSizePreset === 'custom' && (
-                    <SettingRow label="Custom KB" side={sidebarSide}>
-                      <input
-                        type="text"
-                        inputMode="decimal"
-                        value={currentSettings.convertCustomKb}
-                        onChange={(e) => updateSettings({ convertCustomKb: e.target.value })}
-                        className="no-spinners w-24 rounded-lg border border-white/20 bg-black/35 px-2.5 py-1.5 text-center text-xs text-white outline-none"
-                      />
-                    </SettingRow>
-                  )}
                 </SidebarSection>
               </>
             )}
@@ -628,16 +644,6 @@ export default function ImageToolEditor({ tool, files, onResetFile }) {
                     value={currentSettings.resizeH}
                     onChange={(e) => updateSettings({ globalTargetKb: '', resizeH: e.target.value })}
                     className="no-spinners w-20 rounded-lg border border-white/20 bg-black/35 px-2 py-1 text-center text-xs text-white outline-none"
-                  />
-                </SettingRow>
-                <SettingRow label="OR Target KB" side={sidebarSide}>
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    value={currentSettings.globalTargetKb}
-                    onChange={(e) => updateSettings({ globalTargetKb: e.target.value })}
-                    placeholder="Auto"
-                    className="no-spinners w-20 rounded-lg border border-white/20 bg-black/35 px-2 py-1 text-center text-xs text-white placeholder-white/40 outline-none"
                   />
                 </SettingRow>
               </>
@@ -784,17 +790,6 @@ export default function ImageToolEditor({ tool, files, onResetFile }) {
                     ))}
                   </>
                 )}
-
-                <SettingRow label="Target KB" side={sidebarSide}>
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    value={currentSettings.globalTargetKb}
-                    onChange={(e) => updateSettings({ globalTargetKb: e.target.value })}
-                    placeholder="Auto"
-                    className="no-spinners w-20 rounded-lg border border-white/20 bg-black/35 px-2 py-1 text-center text-xs text-white placeholder-white/40 outline-none"
-                  />
-                </SettingRow>
               </>
             )}
 
@@ -894,16 +889,6 @@ export default function ImageToolEditor({ tool, files, onResetFile }) {
                   </SettingRow>
                 )}
 
-                <SettingRow label="Target KB" side={sidebarSide}>
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    value={currentSettings.globalTargetKb}
-                    onChange={(e) => updateSettings({ globalTargetKb: e.target.value })}
-                    placeholder="Auto"
-                    className="no-spinners w-20 rounded-lg border border-white/20 bg-black/35 px-2 py-1 text-center text-xs text-white placeholder-white/40 outline-none"
-                  />
-                </SettingRow>
                 <SettingRow label="EXIF Data" side={sidebarSide}>
                   <span className="rounded bg-white/10 px-2 py-0.5 text-[11px] text-white/80">
                     Cleared

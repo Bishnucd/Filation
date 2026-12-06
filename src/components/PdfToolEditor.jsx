@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import gsap from 'gsap';
 import { ArrowRight, Download, GripVertical, Info, PanelLeft, PanelRight, ShieldAlert, Trash2 } from 'lucide-react';
 import {
   PDF_COMPRESS_OPTIONS,
@@ -100,7 +101,10 @@ export default function PdfToolEditor({ tool, files, onResetFile }) {
   const [orgMode, setOrgMode] = useState('merge'); // 'merge' | 'split'
   const [pageItems, setPageItems] = useState([]);
   const [dragIndex, setDragIndex] = useState(null);
+  const [dragOverIndex, setDragOverIndex] = useState(null);
   const [organizedResult, setOrganizedResult] = useState(null);
+  const tileRefs = useRef({});
+  const prevRectsRef = useRef({});
 
   // Compress
   const [compressOption, setCompressOption] = useState('pdf-target');
@@ -211,7 +215,7 @@ export default function PdfToolEditor({ tool, files, onResetFile }) {
               nextOut[entry.key] = { blob: new Blob([joined], { type: 'text/plain' }), ext: ocrFormat, previewText: joined };
             }
           } else {
-            nextOut[entry.key] = buildProtectedPdfVault(entry.file.name, entry.pages, {
+            nextOut[entry.key] = await buildProtectedPdfVault(entry.file.name, entry.pages, {
               password,
               maxAttempts,
               timerSeconds,
@@ -275,11 +279,42 @@ export default function PdfToolEditor({ tool, files, onResetFile }) {
     };
   }, [tool.id, pageItems, orgMode]);
 
+  useLayoutEffect(() => {
+    const prevRects = prevRectsRef.current;
+    if (!prevRects || !Object.keys(prevRects).length) return;
+    pageItems.forEach((item) => {
+      const el = tileRefs.current[item.id];
+      const oldRect = prevRects[item.id];
+      if (!el || !oldRect) return;
+      const newRect = el.getBoundingClientRect();
+      const dx = oldRect.left - newRect.left;
+      const dy = oldRect.top - newRect.top;
+      if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
+        gsap.fromTo(
+          el,
+          { x: dx, y: dy },
+          { x: 0, y: 0, duration: 0.28, ease: 'power2.out', clearProps: 'transform' }
+        );
+      }
+    });
+    prevRectsRef.current = {};
+  }, [pageItems]);
+
+  const snapshotTileRects = () => {
+    const rects = {};
+    pageItems.forEach((it) => {
+      const el = tileRefs.current[it.id];
+      if (el) rects[it.id] = el.getBoundingClientRect();
+    });
+    prevRectsRef.current = rects;
+  };
+
   const movePageToPosition = (fromIdx, targetOneBased) => {
     const num = Number(targetOneBased);
     if (!Number.isFinite(num)) return;
     const toIdx = Math.max(0, Math.min(pageItems.length - 1, Math.round(num) - 1));
     if (toIdx === fromIdx) return;
+    snapshotTileRects();
     setPageItems((prev) => {
       const next = [...prev];
       const [moved] = next.splice(fromIdx, 1);
@@ -357,16 +392,40 @@ export default function PdfToolEditor({ tool, files, onResetFile }) {
               {pageItems.map((item, idx) => (
                 <div
                   key={item.id}
+                  ref={(el) => {
+                    if (el) tileRefs.current[item.id] = el;
+                    else delete tileRefs.current[item.id];
+                  }}
                   draggable
-                  onDragStart={() => setDragIndex(idx)}
-                  onDragOver={(e) => e.preventDefault()}
+                  onDragStart={(e) => {
+                    setDragIndex(idx);
+                    if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+                  }}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    if (dragOverIndex !== idx) setDragOverIndex(idx);
+                  }}
+                  onDragLeave={() => {
+                    if (dragOverIndex === idx) setDragOverIndex(null);
+                  }}
                   onDrop={() => {
                     if (dragIndex !== null && dragIndex !== idx) {
                       movePageToPosition(dragIndex, idx + 1);
                     }
                     setDragIndex(null);
+                    setDragOverIndex(null);
                   }}
-                  className="flex flex-col gap-2 rounded-2xl border border-white/15 bg-black/25 p-3 transition-colors hover:border-white/35"
+                  onDragEnd={() => {
+                    setDragIndex(null);
+                    setDragOverIndex(null);
+                  }}
+                  className={`flex flex-col gap-2 rounded-2xl border p-3 transition-all duration-200 ${
+                    dragIndex === idx
+                      ? 'scale-[0.97] border-white/40 bg-white/10 opacity-50'
+                      : dragOverIndex === idx
+                        ? 'scale-[1.02] border-white bg-white/15 ring-2 ring-white/50'
+                        : 'border-white/15 bg-black/25 hover:border-white/35'
+                  }`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5 text-xs font-semibold text-white/75">
@@ -459,7 +518,7 @@ export default function PdfToolEditor({ tool, files, onResetFile }) {
                               key={p.pageNumber}
                               className="relative overflow-hidden rounded border border-slate-300 bg-white p-2 text-slate-900"
                             >
-                              {out.previewKind === 'docx' ? (() => {
+                              {out.previewKind === 'docx' || out.previewKind === 'html' ? (() => {
                                 const pageWPt = p.pageWPt || Math.round((p.width || 744) / 1.25);
                                 const pageHPt = p.pageHPt || Math.round((p.height || 1052) / 1.25);
                                 const hasCoords = (p.structuredLines || []).some((l) => typeof l.topYPt === 'number');

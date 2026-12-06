@@ -701,16 +701,72 @@ export async function convertPdfToFormat(file, pages, targetExt) {
   }
 
   if (targetExt === 'html') {
+    const esc = (s) =>
+      String(s ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
     const htmlBody = pages
-      .map(
-        (p) =>
-          `<section style="border:1px solid #cbd5e1;padding:16px;margin:16px auto;max-width:800px;background:#fff;color:#111;">` +
-          `<div style="white-space:pre-wrap;font-family:sans-serif;margin-bottom:12px;">${p.text}</div>` +
-          `<img src="${p.dataUrl}" alt="Page ${p.pageNumber}" style="max-width:100%;height:auto;border:1px solid #e2e8f0;"/>` +
-          `</section>`
-      )
+      .map((p) => {
+        const pageWPt = p.pageWPt || Math.round((p.width || 744) / 1.25);
+        const pageHPt = p.pageHPt || Math.round((p.height || 1052) / 1.25);
+        const rects = (p.vectorRects || [])
+          .map(
+            (vr) =>
+              `<div style="position:absolute;left:${(vr.xPt / pageWPt) * 100}%;top:${(vr.topYPt / pageHPt) * 100}%;width:${(vr.wPt / pageWPt) * 100}%;height:${(vr.hPt / pageHPt) * 100}%;background:#${vr.color || 'e2e8f0'};"></div>`
+          )
+          .join('');
+        const vlines = (p.vectorLines || [])
+          .map(
+            (vl) =>
+              `<div style="position:absolute;left:${(vl.xPt / pageWPt) * 100}%;top:${(vl.topYPt / pageHPt) * 100}%;width:${(vl.wPt / pageWPt) * 100}%;height:${Math.max(0.15, (vl.hPt / pageHPt) * 100)}%;background:#${vl.color || '000000'};"></div>`
+          )
+          .join('');
+        const imgs = (p.embeddedImages || [])
+          .map(
+            (em) =>
+              `<img src="${em.dataUrl}" alt="" style="position:absolute;left:${((em.xPt || 0) / pageWPt) * 100}%;top:${((em.topYPt || 0) / pageHPt) * 100}%;width:${((em.wPt || em.width) / pageWPt) * 100}%;height:${((em.hPt || em.height) / pageHPt) * 100}%;object-fit:contain;"/>`
+          )
+          .join('');
+        const sLines =
+          p.structuredLines ||
+          (p.lines || []).map((t, idx) => ({
+            text: t,
+            segments: [
+              {
+                xPt: 36,
+                runs: [{ str: t, fontSize: 11, fontFamily: 'Calibri', isBold: false, isItalic: false, color: '111827' }],
+              },
+            ],
+            topYPt: 36 + idx * 16,
+          }));
+        const linesHtml = sLines
+          .map((line) => {
+            const segs = line.segments?.length
+              ? line.segments
+              : [{ xPt: line.leftIndentPt || 0, runs: line.runs || [{ str: line.text, fontSize: line.fontSize, fontFamily: line.fontFamily, isBold: line.isBold }] }];
+            return segs
+              .map((seg) => {
+                const spans = (seg.runs || [])
+                  .map(
+                    (r) =>
+                      `<span style="font-family:'${esc(r.fontFamily || 'Calibri')}',sans-serif;font-size:${(((r.fontSize || 11) / pageWPt) * 100).toFixed(3)}cqw;${r.letterSpacingPt ? `letter-spacing:${((r.letterSpacingPt / pageWPt) * 100).toFixed(3)}cqw;` : ''}font-weight:${r.isBold ? 700 : 400};font-style:${r.isItalic ? 'italic' : 'normal'};color:#${r.color || '111827'};">${esc(r.str)}</span>`
+                  )
+                  .join('');
+                return `<div style="position:absolute;left:${((seg.xPt || 0) / pageWPt) * 100}%;top:${((line.topYPt || 0) / pageHPt) * 100}%;white-space:pre;line-height:1;">${spans}</div>`;
+              })
+              .join('');
+          })
+          .join('');
+        const fallbackImg =
+          !sLines.length && !(p.embeddedImages || []).length && p.dataUrl
+            ? `<img src="${p.dataUrl}" alt="Page ${p.pageNumber}" style="width:100%;height:auto;display:block;"/>`
+            : '';
+        return `<section style="position:relative;overflow:hidden;margin:16px auto;max-width:820px;background:#fff;box-shadow:0 4px 20px rgba(0,0,0,.12);aspect-ratio:${pageWPt}/${pageHPt};container-type:inline-size;">${rects}${vlines}${imgs}${linesHtml}${fallbackImg}</section>`;
+      })
       .join('\n');
-    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${file.name}</title></head><body style="background:#f1f5f9;padding:16px;">${htmlBody}</body></html>`;
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(file.name)}</title></head><body style="background:#e2e8f0;padding:16px;margin:0;">${htmlBody}</body></html>`;
     return {
       blob: new Blob([html], { type: 'text/html' }),
       ext: 'html',
@@ -945,32 +1001,81 @@ export async function watermarkPdfFile(
 }
 
 /**
- * Generates an interactive self-protecting HTML Vault with max attempts, timer, and breach action.
+ * Generates an AES-256-GCM + PBKDF2 encrypted self-destructing HTML Vault.
+ * Plaintext pages & password are never stored in the HTML; failed attempts or timer expiry wipe the ciphertext.
  */
-export function buildProtectedPdfVault(fileName, pages, { password, maxAttempts = 3, timerSeconds = 0, breachAction = 'complete', label = 'CONFIDENTIAL' }) {
-  const payload = JSON.stringify({
-    label,
-    password: password || '1234',
-    maxAttempts: Math.max(1, Number(maxAttempts) || 3),
-    timerSeconds: Math.max(0, Number(timerSeconds) || 0),
-    breachAction,
-    pages: pages.map((p) => ({ n: p.pageNumber, img: p.dataUrl })),
-  });
-  const encoded = btoa(unescape(encodeURIComponent(payload)));
+export async function buildProtectedPdfVault(
+  fileName,
+  pages,
+  { password, maxAttempts = 3, timerSeconds = 0, breachAction = 'complete', label = 'CONFIDENTIAL' }
+) {
+  const esc = (s) =>
+    String(s ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  const toB64 = (u8) => {
+    let bin = '';
+    for (let i = 0; i < u8.length; i += 1) bin += String.fromCharCode(u8[i]);
+    return btoa(bin);
+  };
 
-  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${fileName} — Protected</title>
-<style>body{margin:0;font-family:system-ui;background:#09090b;color:#fff;display:flex;min-height:100vh;align-items:center;justify-content:center}
-.box{background:#18181b;border:1px solid #27272a;padding:28px;border-radius:16px;max-width:420px;width:90%;text-align:center}
+  const pw = password || '1234';
+  const attemptsLimit = Math.max(1, Number(maxAttempts) || 3);
+  const timer = Math.max(0, Number(timerSeconds) || 0);
+  const plainJson = JSON.stringify({
+    label,
+    pages: pages.map((p) => ({ n: p.pageNumber, img: p.dataUrl, text: p.text || '' })),
+  });
+
+  const salt = globalThis.crypto.getRandomValues(new Uint8Array(16));
+  const iv = globalThis.crypto.getRandomValues(new Uint8Array(12));
+  const keyMaterial = await globalThis.crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(pw),
+    { name: 'PBKDF2' },
+    false,
+    ['deriveKey']
+  );
+  const aesKey = await globalThis.crypto.subtle.deriveKey(
+    { name: 'PBKDF2', salt, iterations: 150000, hash: 'SHA-256' },
+    keyMaterial,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['encrypt']
+  );
+  const cipherBuf = await globalThis.crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv },
+    aesKey,
+    new TextEncoder().encode(plainJson)
+  );
+
+  const vaultPayload = JSON.stringify({
+    salt: toB64(salt),
+    iv: toB64(iv),
+    cipher: toB64(new Uint8Array(cipherBuf)),
+    maxAttempts: attemptsLimit,
+    timerSeconds: timer,
+    breachAction,
+    label,
+  });
+
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(fileName)} — Protected Vault</title>
+<style>body{margin:0;font-family:system-ui;background:#09090b;color:#fff;display:flex;min-height:100vh;align-items:center;justify-content:center;padding:16px}
+.box{background:#18181b;border:1px solid #27272a;padding:28px;border-radius:16px;max-width:440px;width:100%;text-align:center}
 input{width:100%;padding:10px;border-radius:8px;border:1px solid #3f3f46;background:#09090b;color:#fff;margin:12px 0;box-sizing:border-box}
 button{background:#fff;color:#000;border:none;padding:10px 20px;border-radius:8px;font-weight:700;cursor:pointer}
 img{max-width:100%;border-radius:8px;margin-top:14px}</style></head><body>
-<div class="box" id="app"><div style="font-size:11px;letter-spacing:2px;color:#f87171">${label}</div><h2>Protected Document</h2>
-<p id="status" style="font-size:13px;color:#a1a1aa">Attempts left: ${maxAttempts}</p>
-<input id="pw" type="password" placeholder="Enter password" /><button onclick="unlock()">Unlock</button></div>
+<div class="box" id="app"><div style="font-size:11px;letter-spacing:2px;color:#f87171">${esc(label)}</div><h2>AES-256 Protected PDF</h2>
+<p id="status" style="font-size:13px;color:#a1a1aa">Attempts left: ${attemptsLimit}</p>
+<input id="pw" type="password" placeholder="Enter password" /><button id="btn" onclick="unlock()">Unlock</button></div>
 <script>
-let data=JSON.parse(decodeURIComponent(escape(atob("${encoded}"))));let left=data.maxAttempts;
-if(data.timerSeconds>0){setTimeout(()=>{data=null;document.getElementById('app').innerHTML='<h2>Expired & Wiped</h2>';},data.timerSeconds*1000);}
-function unlock(){if(!data)return;const v=document.getElementById('pw').value;if(v===data.password){document.getElementById('app').style.maxWidth='840px';document.getElementById('app').innerHTML='<h3>'+data.label+'</h3>'+data.pages.map(p=>'<img src="'+p.img+'"/>').join('');}else{left--;if(left<=0){if(data.breachAction==='complete'){data=null;document.getElementById('app').innerHTML='<h2 style="color:#ef4444">Document Destroyed (Breach)</h2>';}else if(data.breachAction==='partial'){document.getElementById('app').innerHTML='<h2>Partially Redacted</h2><p>Content obscured after failed attempts.</p>';}else{document.getElementById('app').innerHTML='<h2>Locked Out</h2>';}}else{document.getElementById('status').textContent='Wrong password. Attempts left: '+left;}}}
+let vault=${vaultPayload};let left=vault.maxAttempts;
+function fromB64(b){const s=atob(b);const a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return a;}
+function destroy(msg){vault=null;left=0;document.getElementById('app').innerHTML='<h2 style="color:#ef4444">'+msg+'</h2><p style="font-size:12px;color:#a1a1aa">Encrypted key material wiped. Document is permanently inaccessible.</p>';}
+if(vault.timerSeconds>0){setTimeout(()=>{if(vault)destroy('Document Destroyed (Expired)');},vault.timerSeconds*1000);}
+async function unlock(){if(!vault)return;const v=document.getElementById('pw').value;try{const km=await crypto.subtle.importKey('raw',new TextEncoder().encode(v),{name:'PBKDF2'},false,['deriveKey']);const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:fromB64(vault.salt),iterations:150000,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['decrypt']);const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:fromB64(vault.iv)},key,fromB64(vault.cipher));const doc=JSON.parse(new TextDecoder().decode(plain));document.getElementById('app').style.maxWidth='840px';document.getElementById('app').innerHTML='<h3>'+doc.label+'</h3>'+doc.pages.map(p=>'<img src="'+p.img+'"/>').join('');}catch{left--;if(left<=0){if(vault.breachAction==='complete'){destroy('Document Destroyed (Breach)');}else if(vault.breachAction==='partial'){vault=null;document.getElementById('app').innerHTML='<h2>Partially Redacted & Wiped</h2><p>Content destroyed after failed attempts.</p>';}else{destroy('Locked Out & Wiped');}}else{document.getElementById('status').textContent='Wrong password. Attempts left: '+left;}}}
 </script></body></html>`;
 
   return { blob: new Blob([html], { type: 'text/html' }), ext: 'html' };

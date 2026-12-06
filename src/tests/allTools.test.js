@@ -293,7 +293,7 @@ describe('PDF Studio (pdf-lib, docx, jszip)', async () => {
     expect(htmlRes.ext).toBe('html');
     expect(await htmlRes.blob.text()).toContain('Invoice #101');
 
-    const vault = buildProtectedPdfVault('invoice.pdf', mockPages, {
+    const vault = await buildProtectedPdfVault('invoice.pdf', mockPages, {
       password: 'secret',
       maxAttempts: 3,
       timerSeconds: 60,
@@ -302,6 +302,8 @@ describe('PDF Studio (pdf-lib, docx, jszip)', async () => {
     expect(vault.ext).toBe('html');
     const vaultText = await vault.blob.text();
     expect(vaultText).toContain('Document Destroyed');
+    expect(vaultText).toContain('AES-GCM');
+    expect(vaultText).not.toContain('"secret"');
 
     // Real pdf-lib watermark test
     const pdfDoc = await PDFDocument.create();

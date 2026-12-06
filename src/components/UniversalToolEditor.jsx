@@ -1,4 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import gsap from 'gsap';
+import JSZip from 'jszip';
 import { ArrowRight, Download, FileText, GripVertical, Info, PanelLeft, PanelRight, Trash2 } from 'lucide-react';
 import {
   processDataTool,
@@ -138,6 +140,57 @@ function parseTablePreviewRows(text, maxRows = 12) {
   return lines.map((line) => line.split(delim).map((cell) => cell.trim().replace(/^"|"$/g, '')));
 }
 
+function StructuredPageCard({ page }) {
+  return (
+    <div className="space-y-2 rounded border border-slate-300 bg-white p-3 text-slate-900 shadow-sm">
+      <div className="flex items-center justify-between border-b border-slate-200 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+        <span>{page.title || (page.kind === 'pptx' ? `Slide ${page.pageNumber}` : `Page ${page.pageNumber}`)}</span>
+        {page.kind && <span>{page.kind}</span>}
+      </div>
+      {(page.blocks || []).map((b, bIdx) =>
+        b.type === 'table' ? (
+          <div key={bIdx} className="overflow-x-auto">
+            <table className="w-full border-collapse border border-slate-300 text-[10px]">
+              <tbody>
+                {(b.rows || []).map((row, rIdx) => (
+                  <tr key={rIdx} className={rIdx === 0 ? 'bg-slate-100 font-bold' : 'border-t border-slate-200'}>
+                    {row.map((cell, cIdx) => (
+                      <td key={cIdx} className="border-r border-slate-300 px-1.5 py-1 last:border-r-0">
+                        {cell || '—'}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p
+            key={bIdx}
+            className={b.type === 'heading' ? 'pt-1 text-[13px] font-bold leading-snug text-slate-900' : 'text-[11px] leading-relaxed text-slate-800'}
+          >
+            {(b.runs || [{ text: b.text }]).map((r, rIdx) => (
+              <span
+                key={rIdx}
+                style={{
+                  fontWeight: r.bold ? 700 : 400,
+                  fontStyle: r.italic ? 'italic' : 'normal',
+                  color: r.color ? `#${r.color}` : '#111827',
+                }}
+              >
+                {r.text}
+              </span>
+            ))}
+          </p>
+        )
+      )}
+      {(!page.blocks || !page.blocks.length) && (
+        <p className="text-[11px] text-slate-500">{page.text || 'Empty page'}</p>
+      )}
+    </div>
+  );
+}
+
 const createDefaultSettings = (toolId) => {
   const formats = FORMAT_OPTIONS_BY_TOOL[toolId];
   return {
@@ -174,14 +227,49 @@ export default function UniversalToolEditor({ category, tool, files, onResetFile
   const [settingsByKey, setSettingsByKey] = useState({});
   const [fontFamilyLoaded, setFontFamilyLoaded] = useState(null);
   const [dragIdx, setDragIdx] = useState(null);
+  const [dragOverIdx, setDragOverIdx] = useState(null);
+  const [splitPageItems, setSplitPageItems] = useState([]);
   const [mergedOutput, setMergedOutput] = useState(null);
+  const tileRefs = useRef({});
+  const prevRectsRef = useRef({});
+
+  useLayoutEffect(() => {
+    const prevRects = prevRectsRef.current;
+    if (!prevRects || !Object.keys(prevRects).length) return;
+    splitPageItems.forEach((item) => {
+      const el = tileRefs.current[item.id];
+      const oldRect = prevRects[item.id];
+      if (!el || !oldRect) return;
+      const newRect = el.getBoundingClientRect();
+      const dx = oldRect.left - newRect.left;
+      const dy = oldRect.top - newRect.top;
+      if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
+        gsap.fromTo(
+          el,
+          { x: dx, y: dy },
+          { x: 0, y: 0, duration: 0.28, ease: 'power2.out', clearProps: 'transform' }
+        );
+      }
+    });
+    prevRectsRef.current = {};
+  }, [splitPageItems]);
+
+  const snapshotTileRects = () => {
+    const rects = {};
+    splitPageItems.forEach((it) => {
+      const el = tileRefs.current[it.id];
+      if (el) rects[it.id] = el.getBoundingClientRect();
+    });
+    prevRectsRef.current = rects;
+  };
 
   const moveEntryToPosition = (fromIdx, targetNumStr) => {
     const num = parseInt(targetNumStr, 10);
-    if (!Number.isFinite(num) || num < 1 || num > entries.length) return;
+    if (!Number.isFinite(num) || num < 1 || num > splitPageItems.length) return;
     const toIdx = num - 1;
     if (fromIdx === toIdx) return;
-    setEntries((prev) => {
+    snapshotTileRects();
+    setSplitPageItems((prev) => {
       const next = [...prev];
       const [moved] = next.splice(fromIdx, 1);
       next.splice(toIdx, 0, moved);
@@ -309,6 +397,8 @@ export default function UniversalToolEditor({ category, tool, files, onResetFile
           outputPreview: res.previewText.slice(0, 1200),
           rawSourceText: inspected.extractedText,
           rawOutputText: res.previewText,
+          sourcePages: inspected.structuredPages || [],
+          outputPages: res.structuredPages || inspected.structuredPages || [],
           metaLabel: `${inspected.sizeKb} KB${inspected.estimatedPages ? ` · ${inspected.estimatedPages} page(s)` : ''}`,
           blob,
           ext: res.ext,
@@ -317,17 +407,46 @@ export default function UniversalToolEditor({ category, tool, files, onResetFile
 
       if (!cancelled) {
         setOutputs(nextOutputs);
-        if (tool.id.includes('split') && entries.length > 0) {
-          const combined = entries
-            .map((e) => `--- ${e.file.name} ---\n${nextOutputs[e.key]?.rawSourceText || ''}`)
-            .join('\n\n');
-          const firstExt = entries[0]?.file.name.split('.').pop()?.toLowerCase() || 'txt';
-          setMergedOutput({
-            blob: new Blob([combined], { type: 'text/plain' }),
-            ext: firstExt,
-            previewText: combined.slice(0, 1600),
+        if (tool.id.includes('split')) {
+          const allPages = [];
+          entries.forEach((entry) => {
+            const out = nextOutputs[entry.key];
+            if (out?.sourcePages?.length) {
+              out.sourcePages.forEach((sp, pIdx) => {
+                allPages.push({
+                  id: `${entry.key}-p${pIdx + 1}`,
+                  fileName: entry.file.name,
+                  page: sp,
+                  text: sp.text || '',
+                });
+              });
+            } else {
+              const limit = Math.max(10, Number(settingsByKey[entry.key]?.lineLimit) || 50);
+              const lines = (out?.rawSourceText || '').split(/\r?\n/);
+              for (let i = 0; i < Math.max(1, lines.length); i += limit) {
+                const chunk = lines.slice(i, i + limit).join('\n');
+                const pageNum = Math.floor(i / limit) + 1;
+                allPages.push({
+                  id: `${entry.key}-c${pageNum}`,
+                  fileName: entry.file.name,
+                  page: {
+                    pageNumber: pageNum,
+                    kind: entry.file.name.split('.').pop()?.toLowerCase() || 'txt',
+                    blocks: chunk.split(/\r?\n/).slice(0, 20).map((l) => ({
+                      type: 'paragraph',
+                      runs: [{ text: l, bold: false, italic: false, size: 10.5 }],
+                      text: l,
+                    })),
+                    text: chunk,
+                  },
+                  text: chunk,
+                });
+              }
+            }
           });
+          setSplitPageItems(allPages);
         } else {
+          setSplitPageItems([]);
           setMergedOutput(null);
         }
       }
@@ -351,9 +470,35 @@ export default function UniversalToolEditor({ category, tool, files, onResetFile
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
-  const isMergeMode = tool.id.includes('split') && currentSettings.splitMode === 'merge';
+  const isSplitOrMergeTool = tool.id.includes('split');
+  const isMergeMode = isSplitOrMergeTool && currentSettings.splitMode === 'merge';
 
-  const handleDownloadAll = () => {
+  const handleDownloadAll = async () => {
+    if (isSplitOrMergeTool && splitPageItems.length > 0) {
+      if (isMergeMode) {
+        const combined = splitPageItems.map((it) => it.text).join('\n\n');
+        const firstExt = entries[0]?.file.name.split('.').pop()?.toLowerCase() || 'txt';
+        const url = URL.createObjectURL(new Blob([combined], { type: 'text/plain' }));
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `merged-${tool.shortName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.${firstExt}`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      } else {
+        const zip = new JSZip();
+        splitPageItems.forEach((it, idx) => {
+          zip.file(`page-${idx + 1}.txt`, it.text || '');
+        });
+        const zipBlob = await zip.generateAsync({ type: 'blob' });
+        const url = URL.createObjectURL(zipBlob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `split-pages-${tool.shortName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.zip`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+      return;
+    }
     if (isMergeMode && mergedOutput?.blob) {
       const url = URL.createObjectURL(mergedOutput.blob);
       const a = document.createElement('a');
@@ -402,12 +547,14 @@ export default function UniversalToolEditor({ category, tool, files, onResetFile
         <button
           type="button"
           onClick={handleDownloadAll}
-          disabled={isMergeMode ? !mergedOutput?.blob : Object.keys(outputs).length === 0}
+          disabled={isSplitOrMergeTool ? splitPageItems.length === 0 : Object.keys(outputs).length === 0}
           className="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-1.5 text-xs font-semibold text-black transition-opacity hover:opacity-90 disabled:opacity-40"
         >
           <Download className="h-3.5 w-3.5" />
-          {isMergeMode
-            ? `Download Merged (${entries.length})`
+          {isSplitOrMergeTool
+            ? isMergeMode
+              ? `Download Merged (${splitPageItems.length})`
+              : `Download Split ZIP (${splitPageItems.length})`
             : entries.length > 1
               ? `Download All (${entries.length})`
               : 'Download'}
@@ -422,66 +569,83 @@ export default function UniversalToolEditor({ category, tool, files, onResetFile
       >
         {/* File Previews Area (Matches PdfToolEditor UI/UX) */}
         <div className="max-h-[44vh] flex-1 space-y-3 overflow-y-auto pr-1 md:max-h-none">
-          {isMergeMode ? (
+          {isSplitOrMergeTool ? (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {entries.map((entry, idx) => {
-                const out = outputs[entry.key];
-                return (
-                  <div
-                    key={entry.key}
-                    draggable
-                    onDragStart={() => setDragIdx(idx)}
-                    onDragOver={(e) => e.preventDefault()}
-                    onDrop={() => {
-                      if (dragIdx !== null && dragIdx !== idx) {
-                        setEntries((prev) => {
-                          const next = [...prev];
-                          const [moved] = next.splice(dragIdx, 1);
-                          next.splice(idx, 0, moved);
-                          return next;
-                        });
-                      }
-                      setDragIdx(null);
-                    }}
-                    className="flex flex-col gap-2 rounded-2xl border border-white/15 bg-black/30 p-3 transition-colors hover:border-white/35"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5 text-xs font-semibold text-white/75">
-                        <GripVertical className="h-4 w-4 cursor-grab text-white/50" />
-                        <span className="max-w-[110px] truncate">{entry.file.name}</span>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <input
-                          key={`${entry.key}-${idx}`}
-                          type="text"
-                          inputMode="numeric"
-                          defaultValue={idx + 1}
-                          onBlur={(e) => moveEntryToPosition(idx, e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') moveEntryToPosition(idx, e.currentTarget.value);
-                          }}
-                          aria-label={`Item ${idx + 1} position`}
-                          title="Type target position & press Enter"
-                          className="no-spinners w-10 rounded border border-white/25 bg-black/40 px-1 py-0.5 text-center text-xs font-bold text-white outline-none"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setEntries((prev) => prev.filter((it) => it.key !== entry.key))}
-                          aria-label={`Remove ${entry.file.name}`}
-                          className="rounded p-1 text-red-300/80 hover:bg-red-500/20 hover:text-red-200"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
+              {splitPageItems.map((item, idx) => (
+                <div
+                  key={item.id}
+                  ref={(el) => {
+                    if (el) tileRefs.current[item.id] = el;
+                    else delete tileRefs.current[item.id];
+                  }}
+                  draggable
+                  onDragStart={(e) => {
+                    setDragIdx(idx);
+                    if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+                  }}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    if (dragOverIdx !== idx) setDragOverIdx(idx);
+                  }}
+                  onDragLeave={() => {
+                    if (dragOverIdx === idx) setDragOverIdx(null);
+                  }}
+                  onDrop={() => {
+                    if (dragIdx !== null && dragIdx !== idx) {
+                      moveEntryToPosition(dragIdx, String(idx + 1));
+                    }
+                    setDragIdx(null);
+                    setDragOverIdx(null);
+                  }}
+                  onDragEnd={() => {
+                    setDragIdx(null);
+                    setDragOverIdx(null);
+                  }}
+                  className={`flex flex-col gap-2 rounded-2xl border p-3 transition-all duration-200 ${
+                    dragIdx === idx
+                      ? 'scale-[0.97] border-white/40 bg-white/10 opacity-50'
+                      : dragOverIdx === idx
+                        ? 'scale-[1.02] border-white bg-white/15 ring-2 ring-white/50'
+                        : 'border-white/15 bg-black/30 hover:border-white/35'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-white/75">
+                      <GripVertical className="h-4 w-4 cursor-grab text-white/50" />
+                      <span className="max-w-[110px] truncate">{item.fileName}</span>
                     </div>
-                    <div className="max-h-48 overflow-y-auto rounded-lg border border-slate-300 bg-white p-2.5 text-[11px] leading-snug text-slate-800">
-                      <pre className="whitespace-pre-wrap break-words font-sans">
-                        {out?.sourcePreview || 'Loading…'}
-                      </pre>
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        key={`${item.id}-${idx}`}
+                        type="text"
+                        inputMode="numeric"
+                        defaultValue={idx + 1}
+                        onBlur={(e) => moveEntryToPosition(idx, e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') moveEntryToPosition(idx, e.currentTarget.value);
+                        }}
+                        aria-label={`Page ${idx + 1} position`}
+                        title="Type target page number & press Enter"
+                        className="no-spinners w-10 rounded border border-white/25 bg-black/40 px-1 py-0.5 text-center text-xs font-bold text-white outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          snapshotTileRects();
+                          setSplitPageItems((prev) => prev.filter((it) => it.id !== item.id));
+                        }}
+                        aria-label={`Remove page ${idx + 1}`}
+                        className="rounded p-1 text-red-300/80 hover:bg-red-500/20 hover:text-red-200"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
                     </div>
                   </div>
-                );
-              })}
+                  <div className="max-h-56 overflow-y-auto">
+                    <StructuredPageCard page={item.page} />
+                  </div>
+                </div>
+              ))}
             </div>
           ) : (
             entries.map((entry) => {
@@ -534,74 +698,28 @@ export default function UniversalToolEditor({ category, tool, files, onResetFile
                   {/* Actual Source Left -> Converted Output Right (Matches PdfToolEditor) */}
                   <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-[1fr_auto_1fr]">
                     {/* Left: Rendered Source */}
-                    <div className="max-h-72 overflow-y-auto rounded-xl border border-white/15 bg-black/30 p-2.5">
-                      <div className="overflow-hidden rounded border border-slate-300 bg-white p-2.5 text-slate-900">
-                        {category.id === 'fonts' && fontFamilyLoaded ? (
-                          <div className="space-y-1.5">
-                            <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Original Font</div>
-                            <p style={{ fontFamily: fontFamilyLoaded, fontSize: '20px' }} className="leading-snug text-slate-900">
-                              {currentSettings.sampleText || 'The quick brown fox jumps over the lazy dog.'}
-                            </p>
-                            <p style={{ fontFamily: fontFamilyLoaded, fontSize: '13px' }} className="text-slate-600">
-                              ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789
-                            </p>
-                          </div>
-                        ) : srcRows.length > 0 ? (
-                          <div className="overflow-x-auto">
-                            <table className="w-full border-collapse text-[10px]">
-                              <tbody>
-                                {srcRows.map((row, rIdx) => (
-                                  <tr key={rIdx} className={rIdx === 0 ? 'bg-slate-100 font-bold' : 'border-t border-slate-200'}>
-                                    {row.slice(0, 6).map((cell, cIdx) => (
-                                      <td key={cIdx} className="border-r border-slate-200 px-1.5 py-1 last:border-r-0">
-                                        {cell || '—'}
-                                      </td>
-                                    ))}
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          </div>
-                        ) : isSvgSource ? (
-                          <div className="flex max-h-56 items-center justify-center overflow-hidden p-2">
-                            <img
-                              src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(out.rawSourceText)}`}
-                              alt="Original SVG preview"
-                              className="max-h-48 max-w-full object-contain"
-                            />
-                          </div>
-                        ) : (
-                          <pre className="whitespace-pre-wrap break-words font-sans text-[11px] leading-relaxed text-slate-800">
-                            {out?.sourcePreview || 'Loading…'}
-                          </pre>
-                        )}
-                      </div>
-                    </div>
-
-                    <ArrowRight className="mx-auto my-auto h-5 w-5 rotate-90 text-white/60 sm:rotate-0" />
-
-                    {/* Right: Actual Converted Output */}
-                    <div className="max-h-72 overflow-y-auto rounded-xl border border-white/25 bg-black/35 p-2.5">
-                      {out ? (
+                    <div className="max-h-72 space-y-2 overflow-y-auto rounded-xl border border-white/15 bg-black/30 p-2.5">
+                      {out?.sourcePages?.length ? (
+                        out.sourcePages.slice(0, 6).map((pg) => (
+                          <StructuredPageCard key={pg.pageNumber} page={pg} />
+                        ))
+                      ) : (
                         <div className="overflow-hidden rounded border border-slate-300 bg-white p-2.5 text-slate-900">
-                          <div className="mb-2 flex items-center justify-between border-b border-slate-200 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                            <span>.{out.ext}</span>
-                            {out.blob && <span>{(out.blob.size / 1024).toFixed(1)} KB</span>}
-                          </div>
-                          {category.id === 'fonts' && fontFamilyLoaded && tool.id === 'font-preview' ? (
+                          {category.id === 'fonts' && fontFamilyLoaded ? (
                             <div className="space-y-1.5">
-                              <p
-                                className="leading-snug text-slate-900"
-                                style={{ fontFamily: fontFamilyLoaded, fontSize: `${currentSettings.fontSize}px` }}
-                              >
+                              <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Original Font</div>
+                              <p style={{ fontFamily: fontFamilyLoaded, fontSize: '20px' }} className="leading-snug text-slate-900">
                                 {currentSettings.sampleText || 'The quick brown fox jumps over the lazy dog.'}
                               </p>
+                              <p style={{ fontFamily: fontFamilyLoaded, fontSize: '13px' }} className="text-slate-600">
+                                ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789
+                              </p>
                             </div>
-                          ) : outRows.length > 0 ? (
+                          ) : srcRows.length > 0 ? (
                             <div className="overflow-x-auto">
                               <table className="w-full border-collapse text-[10px]">
                                 <tbody>
-                                  {outRows.map((row, rIdx) => (
+                                  {srcRows.map((row, rIdx) => (
                                     <tr key={rIdx} className={rIdx === 0 ? 'bg-slate-100 font-bold' : 'border-t border-slate-200'}>
                                       {row.slice(0, 6).map((cell, cIdx) => (
                                         <td key={cIdx} className="border-r border-slate-200 px-1.5 py-1 last:border-r-0">
@@ -613,20 +731,78 @@ export default function UniversalToolEditor({ category, tool, files, onResetFile
                                 </tbody>
                               </table>
                             </div>
-                          ) : isSvgSource && out.rawOutputText?.includes('<svg') ? (
+                          ) : isSvgSource ? (
                             <div className="flex max-h-56 items-center justify-center overflow-hidden p-2">
                               <img
-                                src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(out.rawOutputText)}`}
-                                alt="Converted SVG preview"
+                                src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(out.rawSourceText)}`}
+                                alt="Original SVG preview"
                                 className="max-h-48 max-w-full object-contain"
                               />
                             </div>
                           ) : (
                             <pre className="whitespace-pre-wrap break-words font-sans text-[11px] leading-relaxed text-slate-800">
-                              {out.outputPreview || 'Ready'}
+                              {out?.sourcePreview || 'Loading…'}
                             </pre>
                           )}
                         </div>
+                      )}
+                    </div>
+
+                    <ArrowRight className="mx-auto my-auto h-5 w-5 rotate-90 text-white/60 sm:rotate-0" />
+
+                    {/* Right: Actual Converted Output */}
+                    <div className="max-h-72 space-y-2 overflow-y-auto rounded-xl border border-white/25 bg-black/35 p-2.5">
+                      {out ? (
+                        out.outputPages?.length ? (
+                          out.outputPages.slice(0, 6).map((pg) => (
+                            <StructuredPageCard key={pg.pageNumber} page={pg} />
+                          ))
+                        ) : (
+                          <div className="overflow-hidden rounded border border-slate-300 bg-white p-2.5 text-slate-900">
+                            <div className="mb-2 flex items-center justify-between border-b border-slate-200 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                              <span>.{out.ext}</span>
+                              {out.blob && <span>{(out.blob.size / 1024).toFixed(1)} KB</span>}
+                            </div>
+                            {category.id === 'fonts' && fontFamilyLoaded && tool.id === 'font-preview' ? (
+                              <div className="space-y-1.5">
+                                <p
+                                  className="leading-snug text-slate-900"
+                                  style={{ fontFamily: fontFamilyLoaded, fontSize: `${currentSettings.fontSize}px` }}
+                                >
+                                  {currentSettings.sampleText || 'The quick brown fox jumps over the lazy dog.'}
+                                </p>
+                              </div>
+                            ) : outRows.length > 0 ? (
+                              <div className="overflow-x-auto">
+                                <table className="w-full border-collapse text-[10px]">
+                                  <tbody>
+                                    {outRows.map((row, rIdx) => (
+                                      <tr key={rIdx} className={rIdx === 0 ? 'bg-slate-100 font-bold' : 'border-t border-slate-200'}>
+                                        {row.slice(0, 6).map((cell, cIdx) => (
+                                          <td key={cIdx} className="border-r border-slate-200 px-1.5 py-1 last:border-r-0">
+                                            {cell || '—'}
+                                          </td>
+                                        ))}
+                                      </tr>
+                                    ))}
+                                  </tbody>
+                                </table>
+                              </div>
+                            ) : isSvgSource && out.rawOutputText?.includes('<svg') ? (
+                              <div className="flex max-h-56 items-center justify-center overflow-hidden p-2">
+                                <img
+                                  src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(out.rawOutputText)}`}
+                                  alt="Converted SVG preview"
+                                  className="max-h-48 max-w-full object-contain"
+                                />
+                              </div>
+                            ) : (
+                              <pre className="whitespace-pre-wrap break-words font-sans text-[11px] leading-relaxed text-slate-800">
+                                {out.outputPreview || 'Ready'}
+                              </pre>
+                            )}
+                          </div>
+                        )
                       ) : (
                         <div className="flex h-36 items-center justify-center text-xs text-white/50">
                           Processing…

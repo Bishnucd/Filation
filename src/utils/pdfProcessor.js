@@ -453,8 +453,9 @@ function dataUrlToUint8Array(dataUrl) {
  * Converts a PDF into real DOCX (with editable text, bordered frames, and embedded page images),
  * HTML, TXT, MD, PNG/JPG, RTF, or JSON.
  */
-export async function convertPdfToFormat(file, pages, targetExt) {
+export async function convertPdfToFormat(file, pages, targetExt, opts = {}) {
   const fullText = pages.map((p) => `--- Page ${p.pageNumber} ---\n${p.text || '(Visual Page)'}`).join('\n\n');
+  const targetKbNum = Number(opts?.targetKb);
 
   if (targetExt === 'docx') {
     if (typeof fetch === 'function' && typeof file?.arrayBuffer === 'function') {
@@ -777,19 +778,52 @@ export async function convertPdfToFormat(file, pages, targetExt) {
   }
 
   if (targetExt === 'png' || targetExt === 'jpg') {
+    const encodePageBlob = async (page) => {
+      if (targetKbNum > 0 && typeof document !== 'undefined' && typeof Image !== 'undefined') {
+        try {
+          const img = new Image();
+          img.src = page.dataUrl;
+          await new Promise((res, rej) => { img.onload = res; img.onerror = rej; });
+          const targetBytes = Math.max(8, targetKbNum) * 1024;
+          let scale = 1.0;
+          let quality = 0.86;
+          let best = null;
+          for (let i = 0; i < 6; i += 1) {
+            const c = document.createElement('canvas');
+            c.width = Math.max(1, Math.round(img.width * scale));
+            c.height = Math.max(1, Math.round(img.height * scale));
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, c.width, c.height);
+            ctx.drawImage(img, 0, 0, c.width, c.height);
+            const mime = targetExt === 'jpg' ? 'image/jpeg' : 'image/png';
+            best = await new Promise((r) => c.toBlob(r, mime, quality));
+            if (best && best.size <= targetBytes) break;
+            if (targetExt === 'jpg' && quality > 0.3) quality -= 0.15;
+            else scale *= 0.78;
+          }
+          if (best) return best;
+        } catch {
+          // Fall back to direct bytes
+        }
+      }
+      return new Blob([dataUrlToUint8Array(page.dataUrl)], { type: targetExt === 'png' ? 'image/png' : 'image/jpeg' });
+    };
+
     if (pages.length === 1) {
-      const bytes = dataUrlToUint8Array(pages[0].dataUrl);
+      const blob = await encodePageBlob(pages[0]);
       return {
-        blob: new Blob([bytes], { type: targetExt === 'png' ? 'image/png' : 'image/jpeg' }),
+        blob,
         ext: targetExt,
         previewPages: pages,
         previewKind: 'images',
       };
     }
     const zip = new JSZip();
-    pages.forEach((p) => {
-      zip.file(`page-${p.pageNumber}.${targetExt}`, dataUrlToUint8Array(p.dataUrl));
-    });
+    for (const p of pages) {
+      const b = await encodePageBlob(p);
+      zip.file(`page-${p.pageNumber}.${targetExt}`, new Uint8Array(await b.arrayBuffer()));
+    }
     const zipBlob = await zip.generateAsync({ type: 'blob' });
     return {
       blob: zipBlob,

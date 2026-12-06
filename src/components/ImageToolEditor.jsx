@@ -430,9 +430,15 @@ export default function ImageToolEditor({ tool, files, onResetFile }) {
                       />
                     ) : out ? (
                       out.ext === 'pdf' ? (
-                        <div className="flex h-32 w-40 flex-col items-center justify-center rounded-xl border border-white/25 bg-white/10 p-3 text-center shadow-lg">
-                          <span className="text-base font-bold uppercase text-white">PDF Ready</span>
-                          <span className="mt-1 text-xs text-white/70">{out.sizeKb} KB</span>
+                        <div className="flex flex-col items-center rounded border border-slate-300 bg-white p-2 shadow-lg">
+                          <img
+                            src={src.url}
+                            alt={`${src.file.name} PDF page`}
+                            className={`${sources.length > 1 ? 'max-h-28 sm:max-h-32' : 'max-h-44 sm:max-h-52'} max-w-[28vw] object-contain sm:max-w-[190px]`}
+                          />
+                          <span className="mt-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                            PDF · {out.sizeKb} KB
+                          </span>
                         </div>
                       ) : (
                         <img

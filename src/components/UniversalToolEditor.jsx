@@ -140,9 +140,63 @@ function parseTablePreviewRows(text, maxRows = 12) {
   return lines.map((line) => line.split(delim).map((cell) => cell.trim().replace(/^"|"$/g, '')));
 }
 
-function StructuredPageCard({ page }) {
+function parseJsonTableRows(jsonText, maxRows = 12) {
+  try {
+    const data = JSON.parse(jsonText);
+    if (!Array.isArray(data) || !data.length) return [];
+    const keys = Object.keys(data[0]).slice(0, 6);
+    const rows = [keys];
+    data.slice(0, maxRows - 1).forEach((obj) => {
+      rows.push(keys.map((k) => String(obj?.[k] ?? '')));
+    });
+    return rows;
+  } catch {
+    return [];
+  }
+}
+
+function ExcelGrid({ rows }) {
+  const maxCols = Math.min(6, Math.max(...rows.map((r) => r.length), 1));
   return (
-    <div className="space-y-2 rounded border border-slate-300 bg-white p-3 text-slate-900 shadow-sm">
+    <div className="overflow-x-auto rounded border border-slate-300 bg-white text-slate-900">
+      <table className="w-full border-collapse text-[10px]">
+        <thead>
+          <tr className="bg-slate-200/80 text-slate-600">
+            <th className="w-7 border-b border-r border-slate-300 px-1 py-0.5 text-center font-semibold">#</th>
+            {Array.from({ length: maxCols }).map((_, cIdx) => (
+              <th key={cIdx} className="border-b border-r border-slate-300 px-1.5 py-0.5 text-center font-semibold last:border-r-0">
+                {String.fromCharCode(65 + cIdx)}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row, rIdx) => (
+            <tr key={rIdx} className={rIdx === 0 ? 'bg-emerald-50/70 font-bold' : 'border-t border-slate-200 hover:bg-slate-50'}>
+              <td className="border-r border-slate-300 bg-slate-100 px-1 py-1 text-center font-semibold text-slate-500">
+                {rIdx + 1}
+              </td>
+              {Array.from({ length: maxCols }).map((_, cIdx) => (
+                <td key={cIdx} className="max-w-[110px] truncate border-r border-slate-200 px-1.5 py-1 last:border-r-0">
+                  {row[cIdx] || '—'}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function StructuredPageCard({ page }) {
+  const isSlide = page.kind === 'pptx';
+  return (
+    <div
+      className={`space-y-2 rounded border border-slate-300 bg-white p-3 text-slate-900 shadow-sm ${
+        isSlide ? 'flex aspect-video flex-col justify-between bg-gradient-to-br from-white to-slate-50' : ''
+      }`}
+    >
       <div className="flex items-center justify-between border-b border-slate-200 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
         <span>{page.title || (page.kind === 'pptx' ? `Slide ${page.pageNumber}` : `Page ${page.pageNumber}`)}</span>
         {page.kind && <span>{page.kind}</span>}
@@ -195,6 +249,8 @@ const createDefaultSettings = (toolId) => {
   const formats = FORMAT_OPTIONS_BY_TOOL[toolId];
   return {
     targetExt: formats?.[0]?.id || 'txt',
+    convertSizePreset: '',
+    convertCustomKb: '100',
     targetKb: '100',
     caseMode: 'none',
     eol: 'lf',
@@ -652,7 +708,12 @@ export default function UniversalToolEditor({ category, tool, files, onResetFile
               const out = outputs[entry.key];
               const isFocused = !applyToAll && activeKey === entry.key;
               const srcRows = category.id === 'spreadsheets' ? parseTablePreviewRows(out?.rawSourceText) : [];
-              const outRows = category.id === 'spreadsheets' && out?.ext !== 'json' ? parseTablePreviewRows(out?.rawOutputText) : [];
+              const outRows =
+                category.id === 'spreadsheets'
+                  ? out?.ext === 'json'
+                    ? parseJsonTableRows(out?.rawOutputText)
+                    : parseTablePreviewRows(out?.rawOutputText)
+                  : [];
               const isSvgSource = category.id === 'web' && (entry.file.name.toLowerCase().endsWith('.svg') || tool.id === 'svg-opt') && out?.rawSourceText?.includes('<svg');
 
               return (
@@ -716,21 +777,7 @@ export default function UniversalToolEditor({ category, tool, files, onResetFile
                               </p>
                             </div>
                           ) : srcRows.length > 0 ? (
-                            <div className="overflow-x-auto">
-                              <table className="w-full border-collapse text-[10px]">
-                                <tbody>
-                                  {srcRows.map((row, rIdx) => (
-                                    <tr key={rIdx} className={rIdx === 0 ? 'bg-slate-100 font-bold' : 'border-t border-slate-200'}>
-                                      {row.slice(0, 6).map((cell, cIdx) => (
-                                        <td key={cIdx} className="border-r border-slate-200 px-1.5 py-1 last:border-r-0">
-                                          {cell || '—'}
-                                        </td>
-                                      ))}
-                                    </tr>
-                                  ))}
-                                </tbody>
-                              </table>
-                            </div>
+                            <ExcelGrid rows={srcRows} />
                           ) : isSvgSource ? (
                             <div className="flex max-h-56 items-center justify-center overflow-hidden p-2">
                               <img
@@ -773,21 +820,7 @@ export default function UniversalToolEditor({ category, tool, files, onResetFile
                                 </p>
                               </div>
                             ) : outRows.length > 0 ? (
-                              <div className="overflow-x-auto">
-                                <table className="w-full border-collapse text-[10px]">
-                                  <tbody>
-                                    {outRows.map((row, rIdx) => (
-                                      <tr key={rIdx} className={rIdx === 0 ? 'bg-slate-100 font-bold' : 'border-t border-slate-200'}>
-                                        {row.slice(0, 6).map((cell, cIdx) => (
-                                          <td key={cIdx} className="border-r border-slate-200 px-1.5 py-1 last:border-r-0">
-                                            {cell || '—'}
-                                          </td>
-                                        ))}
-                                      </tr>
-                                    ))}
-                                  </tbody>
-                                </table>
-                              </div>
+                              <ExcelGrid rows={outRows} />
                             ) : isSvgSource && out.rawOutputText?.includes('<svg') ? (
                               <div className="flex max-h-56 items-center justify-center overflow-hidden p-2">
                                 <img
@@ -842,6 +875,38 @@ export default function UniversalToolEditor({ category, tool, files, onResetFile
           </div>
 
           <div className="flex-1 overflow-y-auto pr-1">
+            {tool.id.endsWith('-convert') && (
+              <SidebarSection title="Target Size" side={sidebarSide}>
+                <SettingRow label="Target Size" side={sidebarSide}>
+                  <select
+                    value={currentSettings.convertSizePreset}
+                    onChange={(e) => updateSettings({ convertSizePreset: e.target.value })}
+                    aria-label="Optional target size"
+                    className="rounded-lg border border-white/20 bg-neutral-900 px-2.5 py-1.5 text-xs text-white outline-none"
+                  >
+                    <option value="">Original</option>
+                    <option value="50">50 KB</option>
+                    <option value="100">100 KB</option>
+                    <option value="200">200 KB</option>
+                    <option value="500">500 KB</option>
+                    <option value="1000">1000 KB</option>
+                    <option value="custom">Custom KB</option>
+                  </select>
+                </SettingRow>
+                {currentSettings.convertSizePreset === 'custom' && (
+                  <SettingRow label="Custom KB" side={sidebarSide}>
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={currentSettings.convertCustomKb}
+                      onChange={(e) => updateSettings({ convertCustomKb: e.target.value })}
+                      className="no-spinners w-24 rounded-lg border border-white/20 bg-black/35 px-2.5 py-1.5 text-center text-xs text-white outline-none"
+                    />
+                  </SettingRow>
+                )}
+              </SidebarSection>
+            )}
+
             {formatOptions && (
               <SidebarSection title="Output Format" side={sidebarSide}>
                 <div className="my-2 grid grid-cols-2 gap-2.5">

@@ -152,3 +152,9 @@
   - Created `server/index.js` (`GET /api/health`, `POST /api/pdf/to-docx` up to 50 MB) and `scripts/dev-all.mjs`.
   - Updated `src/utils/pdfProcessor.js` (`convertPdfToFormat('docx')` calls `/api/pdf/to-docx` first with automatic in-browser fallback), `vite.config.ts` (`/api` proxy to `http://127.0.0.1:3001`), `package.json` (`dev`, `dev:client`, `server`), `eslint.config.js` (Node globals for `server/` and `scripts/`), and `src/tests/allTools.test.js` (added backend layout engine test).
   - Verified `npm test` (12/12 passed), `npm run lint` (0 errors), and `npm run build` (exit 0).
+- 2026-12-06 (Security Audit & Hardening + 30-File Categorized Test Samples):
+  - Organized `test-samples/` (gitignored) into 10 category folders (`images`, `pdfs`, `documents`, `ebooks`, `presentations`, `spreadsheets`, `text`, `web`, `data`, `fonts`), each with 3 real downloaded files (30 files total).
+  - Ran `security-checklist` & `npm audit --omit=dev` (0 vulnerabilities) and hardened two real findings:
+    - `src/components/UniversalToolEditor.jsx`: Replaced `dangerouslySetInnerHTML` SVG preview with `<img src="data:image/svg+xml;charset=utf-8,...">` to eliminate untrusted SVG XSS execution.
+    - `server/index.js`: Restricted CORS `Access-Control-Allow-Origin` to explicit local origins (`localhost`/`127.0.0.1` ports `5173`/`4173`), added `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store`, `%PDF-` magic-byte signature validation on `/api/pdf/to-docx`, and non-leaky error responses.
+  - Verified `npm test` (12/12 passed), `npm run lint` (0 errors), and `npm run build` (exit 0).

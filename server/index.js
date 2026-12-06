@@ -3,14 +3,35 @@ import { convertPdfBytesToDocxOnServer } from './pdfLayoutEngine.js';
 
 const PORT = Number(process.env.PORT || 3001);
 const MAX_BODY_BYTES = 50 * 1024 * 1024; // 50 MB
+const ALLOWED_ORIGINS = new Set([
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+  'http://localhost:4173',
+  'http://127.0.0.1:4173',
+]);
 
-function sendJson(res, statusCode, payload) {
+function buildSecurityHeaders(req) {
+  const origin = req.headers.origin;
+  const headers = {
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'no-referrer',
+    'Cache-Control': 'no-store',
+  };
+  if (origin && ALLOWED_ORIGINS.has(origin)) {
+    headers['Access-Control-Allow-Origin'] = origin;
+    headers['Vary'] = 'Origin';
+    headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS';
+    headers['Access-Control-Allow-Headers'] = 'Content-Type, X-File-Name';
+  }
+  return headers;
+}
+
+function sendJson(req, res, statusCode, payload) {
   const body = JSON.stringify(payload);
   res.writeHead(statusCode, {
     'Content-Type': 'application/json; charset=utf-8',
-    'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, X-File-Name',
+    ...buildSecurityHeaders(req),
   });
   res.end(body);
 }
@@ -33,13 +54,13 @@ function readBinaryBody(req) {
   });
 }
 
+function isPdfMagicBytes(buf) {
+  return buf.length >= 5 && buf.subarray(0, 5).toString('ascii') === '%PDF-';
+}
+
 const server = http.createServer(async (req, res) => {
   if (req.method === 'OPTIONS') {
-    res.writeHead(204, {
-      'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, X-File-Name',
-    });
+    res.writeHead(204, buildSecurityHeaders(req));
     res.end();
     return;
   }
@@ -47,7 +68,7 @@ const server = http.createServer(async (req, res) => {
   const urlPath = (req.url || '/').split('?')[0];
 
   if (req.method === 'GET' && urlPath === '/api/health') {
-    sendJson(res, 200, {
+    sendJson(req, res, 200, {
       ok: true,
       engine: 'filation-node-backend',
       version: '1.0.0',
@@ -60,22 +81,26 @@ const server = http.createServer(async (req, res) => {
     try {
       const rawBytes = await readBinaryBody(req);
       if (!rawBytes.length) {
-        sendJson(res, 400, { error: 'Empty PDF payload' });
+        sendJson(req, res, 400, { error: 'Empty PDF payload' });
+        return;
+      }
+      if (!isPdfMagicBytes(rawBytes)) {
+        sendJson(req, res, 400, { error: 'Invalid PDF file signature' });
         return;
       }
       const { docxBuffer, previewPages } = await convertPdfBytesToDocxOnServer(new Uint8Array(rawBytes));
-      sendJson(res, 200, {
+      sendJson(req, res, 200, {
         engine: 'node-layout-v1',
         docxBase64: Buffer.from(docxBuffer).toString('base64'),
         previewPages,
       });
-    } catch (err) {
-      sendJson(res, 500, { error: err?.message || 'PDF-to-DOCX server conversion failed' });
+    } catch {
+      sendJson(req, res, 500, { error: 'PDF-to-DOCX server conversion failed' });
     }
     return;
   }
 
-  sendJson(res, 404, { error: 'Not Found' });
+  sendJson(req, res, 404, { error: 'Not Found' });
 });
 
 server.listen(PORT, '127.0.0.1', () => {

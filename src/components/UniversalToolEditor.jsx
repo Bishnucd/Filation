@@ -563,10 +563,13 @@ export default function UniversalToolEditor({ category, tool, files, onResetFile
                             </table>
                           </div>
                         ) : isSvgSource ? (
-                          <div
-                            className="flex max-h-56 items-center justify-center overflow-hidden p-2 [&>svg]:max-h-48 [&>svg]:max-w-full"
-                            dangerouslySetInnerHTML={{ __html: out.rawSourceText }}
-                          />
+                          <div className="flex max-h-56 items-center justify-center overflow-hidden p-2">
+                            <img
+                              src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(out.rawSourceText)}`}
+                              alt="Original SVG preview"
+                              className="max-h-48 max-w-full object-contain"
+                            />
+                          </div>
                         ) : (
                           <pre className="whitespace-pre-wrap break-words font-sans text-[11px] leading-relaxed text-slate-800">
                             {out?.sourcePreview || 'Loading…'}
@@ -611,10 +614,13 @@ export default function UniversalToolEditor({ category, tool, files, onResetFile
                               </table>
                             </div>
                           ) : isSvgSource && out.rawOutputText?.includes('<svg') ? (
-                            <div
-                              className="flex max-h-56 items-center justify-center overflow-hidden p-2 [&>svg]:max-h-48 [&>svg]:max-w-full"
-                              dangerouslySetInnerHTML={{ __html: out.rawOutputText }}
-                            />
+                            <div className="flex max-h-56 items-center justify-center overflow-hidden p-2">
+                              <img
+                                src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(out.rawOutputText)}`}
+                                alt="Converted SVG preview"
+                                className="max-h-48 max-w-full object-contain"
+                              />
+                            </div>
                           ) : (
                             <pre className="whitespace-pre-wrap break-words font-sans text-[11px] leading-relaxed text-slate-800">
                               {out.outputPreview || 'Ready'}

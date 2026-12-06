@@ -4,13 +4,13 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "node scripts/dev-all.mjs",
-    "dev:client": "vite",
+    "dev": "vite --config config/vite.config.ts",
+    "dev:client": "vite --config config/vite.config.ts",
     "server": "node server/index.js",
-    "build": "vite build",
-    "lint": "eslint .",
-    "preview": "vite preview",
-    "test": "vitest run"
+    "build": "vite build --config config/vite.config.ts",
+    "lint": "eslint --config config/eslint.config.js .",
+    "preview": "vite preview --config config/vite.config.ts",
+    "test": "vitest run --config config/vite.config.ts"
   },
   "dependencies": {
     "docx": "^9.16.2",

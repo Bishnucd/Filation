@@ -1,8 +1,8 @@
-import bg1 from '../assets/backgrounds/background-1.png';
-import bg3 from '../assets/backgrounds/background-3.png';
-import bg6 from '../assets/backgrounds/background-6.png';
-import bg7 from '../assets/backgrounds/background-7.png';
-import bg10 from '../assets/backgrounds/background-10.png';
+import bg1 from '../assets/backgrounds/background-1.webp';
+import bg3 from '../assets/backgrounds/background-3.webp';
+import bg6 from '../assets/backgrounds/background-6.webp';
+import bg7 from '../assets/backgrounds/background-7.webp';
+import bg10 from '../assets/backgrounds/background-10.webp';
 
 export const categories = [
   {

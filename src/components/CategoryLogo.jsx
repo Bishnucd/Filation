@@ -1,5 +1,5 @@
 import React from 'react';
-import categoryLogo from '../assets/logos/category-logo.png';
+import categoryLogo from '../assets/logos/category-logo.webp';
 
 export default function CategoryLogo({ color }) {
   return (

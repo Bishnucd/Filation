@@ -1,5 +1,5 @@
 import React from 'react';
-import mainLogo from '../assets/logos/main-logo.png';
+import mainLogo from '../assets/logos/main-logo.webp';
 
 export default function Header() {
   return (

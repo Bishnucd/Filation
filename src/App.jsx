@@ -1,11 +1,12 @@
-import React, { useRef, useEffect, useState, useCallback } from 'react';
+import React, { Suspense, lazy, useRef, useEffect, useState, useCallback } from 'react';
 import gsap from 'gsap';
 import { categories } from './data/categories';
 import { useCarousel } from './hooks/useCarousel';
 import BackgroundScenes from './components/BackgroundScenes';
 import CelestialLayer from './components/CelestialLayer';
 import CategoryCard from './components/CategoryCard';
-import CategoryWorkspace from './components/CategoryWorkspace';
+
+const CategoryWorkspace = lazy(() => import('./components/CategoryWorkspace'));
 
 const getSignedOffset = (index, activeIndex, count) => {
   const raw = (index - activeIndex + count) % count;
@@ -228,13 +229,15 @@ export default function App() {
       )}
 
       {selectedCategory && (
-        <CategoryWorkspace
-          category={selectedCategory}
-          safeFiles={safeSpaceByCat[selectedCategory.id] || []}
-          onAddFile={(file) => addFileToSafeSpace(selectedCategory.id, file)}
-          onRemoveFile={(fileId) => removeFileFromSafeSpace(selectedCategory.id, fileId)}
-          onClose={() => setSelectedCategory(null)}
-        />
+        <Suspense fallback={null}>
+          <CategoryWorkspace
+            category={selectedCategory}
+            safeFiles={safeSpaceByCat[selectedCategory.id] || []}
+            onAddFile={(file) => addFileToSafeSpace(selectedCategory.id, file)}
+            onRemoveFile={(fileId) => removeFileFromSafeSpace(selectedCategory.id, fileId)}
+            onClose={() => setSelectedCategory(null)}
+          />
+        </Suspense>
       )}
     </div>
   );
